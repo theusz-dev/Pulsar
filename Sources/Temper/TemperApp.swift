@@ -1,0 +1,144 @@
+import AppKit
+import Combine
+import SwiftUI
+
+@main
+struct TemperApp {
+    @MainActor
+    static func main() {
+        let application = NSApplication.shared
+        let delegate = TemperDelegate()
+        application.setActivationPolicy(.accessory)
+        application.delegate = delegate
+        withExtendedLifetime(delegate) { application.run() }
+    }
+}
+
+@MainActor
+private final class TemperDelegate: NSObject, NSApplicationDelegate {
+    private let monitor = MonitorModel()
+    private let popover = NSPopover()
+    private var statusItem: NSStatusItem?
+    private var statusUpdates: AnyCancellable?
+    private var dashboard: NSWindow?
+    private var currentSymbol: String?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
+        item.autosaveName = "Temper"
+        item.button?.target = self
+        item.button?.action = #selector(togglePopover)
+        item.button?.imagePosition = .imageLeading
+
+        let content = MenuPanelView(monitor: monitor, openDashboard: { [weak self] in
+            self?.showDashboard()
+        }, quit: {
+            NSApp.terminate(nil)
+        })
+        let hosting = NSHostingController(rootView: content)
+        hosting.view.appearance = NSAppearance(named: .darkAqua)
+        popover.contentViewController = hosting
+        popover.behavior = .transient
+        popover.contentSize = hosting.view.fittingSize
+
+        statusUpdates = Publishers.CombineLatest(monitor.$snapshot, monitor.$menuDisplay)
+            .sink { [weak self] snapshot, display in
+                self?.updateStatus(snapshot: snapshot, display: display)
+            }
+
+        installMainMenu()
+        monitor.start()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showDashboard()
+        return false
+    }
+
+    @objc private func togglePopover() {
+        if popover.isShown {
+            popover.performClose(nil)
+            return
+        }
+        guard let button = statusItem?.button, let content = popover.contentViewController?.view else { return }
+        monitor.refresh()
+        popover.contentSize = content.fittingSize
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    private func updateStatus(snapshot: MonitorSnapshot?, display: MenuDisplay) {
+        guard let button = statusItem?.button else { return }
+        if currentSymbol != display.symbol {
+            let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+            let image = NSImage(systemSymbolName: display.symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(configuration)
+            image?.isTemplate = true
+            button.image = image
+            currentSymbol = display.symbol
+        }
+
+        let value = display.value(in: snapshot)
+        button.attributedTitle = NSAttributedString(
+            string: value ?? "",
+            attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)]
+        )
+        let temperature = display == .temperature ? snapshot?.temperature : nil
+        let title = temperature?.title ?? display.title
+        button.setAccessibilityLabel(value.map { "Temper, \(title), \($0)" } ?? "Temper")
+        button.toolTip = value.map {
+            "Temper · \(title): \($0)" + (temperature.map { "\n\($0.summary)" } ?? "")
+        } ?? "Temper"
+    }
+
+    @objc private func showDashboard() {
+        popover.performClose(nil)
+        let window = dashboard ?? makeDashboard()
+        dashboard = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeDashboard() -> NSWindow {
+        let size = NSSize(width: 960, height: 650)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Temper"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(srgbRed: 20 / 255, green: 20 / 255, blue: 23 / 255, alpha: 1)
+        let hosting = NSHostingController(rootView: DashboardView(monitor: monitor))
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.minSize = NSSize(width: 720, height: 585)
+        window.setContentSize(size)
+        window.center()
+        window.setFrameAutosaveName("TemperDashboardWindow")
+        return window
+    }
+
+    private func installMainMenu() {
+        let main = NSMenu()
+        let app = NSMenuItem()
+        let appMenu = NSMenu(title: "Temper")
+        let open = NSMenuItem(title: "Abrir painel", action: #selector(showDashboard), keyEquivalent: "1")
+        open.target = self
+        appMenu.addItem(open)
+        let summary = NSMenuItem(title: "Mostrar resumo da barra", action: #selector(togglePopover), keyEquivalent: "2")
+        summary.target = self
+        appMenu.addItem(summary)
+        appMenu.addItem(withTitle: "Fechar painel", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Encerrar Temper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.submenu = appMenu
+        main.addItem(app)
+        NSApp.mainMenu = main
+    }
+}
