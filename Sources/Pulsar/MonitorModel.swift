@@ -15,9 +15,10 @@ enum MenuDisplay: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// SF Symbol shown in the menu bar; `nil` shows the Pulsar pulse mark.
+    var symbol: String? {
         switch self {
-        case .temperature, .icon: "thermometer.medium"
+        case .temperature, .icon: nil
         case .cpu: "cpu"
         case .memory: "memorychip"
         }
@@ -26,7 +27,7 @@ enum MenuDisplay: String, CaseIterable, Identifiable {
     func value(in snapshot: MonitorSnapshot?) -> String? {
         switch self {
         case .temperature:
-            MonitorFormat.temperature(snapshot?.temperature?.celsius)
+            MonitorFormat.compactTemperature(snapshot?.temperature?.celsius)
         case .cpu:
             MonitorFormat.percent(snapshot?.system.cpuUsage, precision: 1)
         case .memory:
@@ -206,6 +207,12 @@ enum MonitorFormat {
     static func temperature(_ value: Double?) -> String {
         guard let value else { return unavailable }
         return "\(decimal(value)) °C"
+    }
+
+    /// Menu bar form without the unit letter, to keep the status item narrow.
+    static func compactTemperature(_ value: Double?) -> String {
+        guard let value else { return unavailable }
+        return "\(decimal(value))°"
     }
 
     static func percent(_ fraction: Double?, precision: Int = 0) -> String {

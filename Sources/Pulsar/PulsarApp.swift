@@ -25,7 +25,7 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
     private var statusUpdates: AnyCancellable?
     private var themeUpdates: AnyCancellable?
     private var dashboard: NSWindow?
-    private var currentSymbol: String?
+    private var currentDisplay: MenuDisplay?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -125,13 +125,17 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
 
     private func updateStatus(snapshot: MonitorSnapshot?, display: MenuDisplay) {
         guard let button = statusItem?.button else { return }
-        if currentSymbol != display.symbol {
-            let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-            let image = NSImage(systemSymbolName: display.symbol, accessibilityDescription: nil)?
-                .withSymbolConfiguration(configuration)
-            image?.isTemplate = true
-            button.image = image
-            currentSymbol = display.symbol
+        if currentDisplay != display {
+            if let symbol = display.symbol {
+                let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(configuration)
+                image?.isTemplate = true
+                button.image = image
+            } else {
+                button.image = PulseIcon.image
+            }
+            currentDisplay = display
         }
 
         let value = display.value(in: snapshot)
