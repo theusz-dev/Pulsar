@@ -20,6 +20,10 @@ A distribuição é assinada localmente, sem notarização da Apple. Se o macOS 
 - Uso total da CPU e por núcleo, RAM em uso e pressão de memória, espaço livre no SSD, rede e bateria.
 - Histórico de temperatura e CPU de até 15 minutos na sessão atual.
 
+## Temas
+
+Escolha o tema no botão de ajustes do resumo da barra. Líquido, Névoa e Lima têm versão clara e escura, que segue a aparência do macOS ou a que você escolher em **Aparência**. Vácuo, Netrunner e Chuva digital são sempre escuros.
+
 ## Compilar
 
 Com Swift 6 e o SDK do macOS disponíveis, execute na raiz do projeto.

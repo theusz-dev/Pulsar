@@ -4,8 +4,11 @@ struct MenuPanelView: View {
     static let width: CGFloat = 356
 
     @ObservedObject var monitor: MonitorModel
+    @ObservedObject var themes: ThemeStore
     let openDashboard: () -> Void
     let quit: () -> Void
+
+    @Environment(\.theme) private var theme
 
     private var system: SystemReading? { monitor.snapshot?.system }
     private var thermalState: ProcessInfo.ThermalState? { system?.thermalState }
@@ -13,71 +16,95 @@ struct MenuPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
-            temperatureCard
-            HStack(spacing: 8) {
-                gauge(title: "CPU", icon: "cpu", value: system?.cpuUsage, tint: MenuPalette.cpu)
-                    .help("Fração do tempo ocupado da CPU, somando todos os núcleos no intervalo da leitura")
-                gauge(title: "RAM", icon: "memorychip", value: system?.memoryUsage, tint: MenuPalette.memory)
-                gauge(title: "SSD", icon: "internaldrive", value: system?.diskUsage, tint: MenuPalette.disk)
-                    .help("Espaço ocupado no volume de inicialização")
-            }
+            temperatureBlock
+            metrics
             if let system, system.batteryPercentage != nil { batteryRow(system) }
-            Rectangle().fill(MenuPalette.border).frame(height: 1)
             footer
         }
-        .padding(17)
+        .padding(18)
         .frame(width: Self.width)
-        .foregroundStyle(MenuPalette.text)
-        .background(MenuPalette.background)
-        .preferredColorScheme(.dark)
+        .foregroundStyle(theme.text)
+        .background { ThemeBackdrop() }
+        .overlay {
+            if theme.decoration == .hud {
+                HUDCorners(color: theme.text).padding(6)
+            }
+        }
     }
 
     private var header: some View {
         HStack(spacing: 11) {
             PulsarMark(size: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Pulsar")
-                    .font(.system(size: 15, weight: .semibold))
+                Text(theme.labelCase == .sentence ? "Pulsar" : "PULSAR")
+                    .font(theme.font(theme.decoration == .hud ? 19 : 15, theme.decoration == .hud ? .bold : .semibold))
+                    .tracking(theme.labelCase == .sentence ? 0 : theme.decoration == .rain ? 4 : 2.6)
+                    .shadow(color: theme.glow ?? .clear, radius: theme.decoration == .rain ? 6 : 0)
                 Text(monitor.deviceName + " · " + monitor.chipName)
-                    .font(.system(size: 11))
-                    .foregroundStyle(MenuPalette.secondary)
+                    .font(theme.labelFont(11, .regular))
+                    .foregroundStyle(theme.decoration == .hud ? theme.accent : theme.secondary)
+                    .textCase(theme.labelCase == .upper ? .uppercase : theme.labelCase == .lower ? .lowercase : nil)
             }
             Spacer(minLength: 0)
             if let thermalState {
-                HStack(spacing: 5) {
-                    Circle().fill(thermalTint(thermalState)).frame(width: 5, height: 5)
-                    Text(MonitorFormat.thermal(thermalState))
-                        .font(.system(size: 10, weight: .medium))
-                        .fixedSize()
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .foregroundStyle(thermalTint(thermalState))
-                .background(thermalTint(thermalState).opacity(0.11), in: Capsule())
-                .accessibilityLabel("Estado térmico: \(MonitorFormat.thermal(thermalState))")
-                .help("Estado térmico informado pelo macOS")
+                statusPill(thermalState)
             }
         }
     }
 
-    private var temperatureCard: some View {
+    private func statusPill(_ state: ProcessInfo.ThermalState) -> some View {
+        let tint = theme.thermal(state)
+        let title = MonitorFormat.thermal(state)
+        return HStack(spacing: 5) {
+            if !theme.bracketButtons && theme.decoration != .hud {
+                Circle().fill(tint).frame(width: 5, height: 5)
+            }
+            Text(theme.decoration == .hud ? "[ \(title.uppercased()) ]" : theme.labelCase == .sentence ? title : title.uppercased())
+                .font(theme.labelFont(10, .semibold))
+                .tracking(theme.labelTracking)
+                .fixedSize()
+        }
+        .padding(.horizontal, theme.decoration == .hud ? 0 : 9)
+        .padding(.vertical, 5)
+        .foregroundStyle(theme.decoration == .hud ? theme.accent : tint)
+        .background {
+            if theme.decoration != .hud {
+                pillShape.fill(theme.surfaceStyle == .plain ? tint.opacity(0.1) : .clear)
+                    .overlay(pillShape.stroke(theme.surfaceStyle == .plain ? .clear : tint.opacity(0.7), lineWidth: 1))
+            }
+        }
+        .accessibilityLabel("Estado térmico: \(title)")
+        .help("Estado térmico informado pelo macOS")
+    }
+
+    private var pillShape: some Shape {
+        RoundedRectangle(cornerRadius: theme.radius == 0 ? 0 : 99)
+    }
+
+    private var temperatureBlock: some View {
         let reading = monitor.snapshot?.temperature
-        return VStack(alignment: .leading, spacing: 7) {
-            Label(reading?.title ?? "Temperatura da CPU", systemImage: "thermometer.medium")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(MenuPalette.warmText)
+        let card = theme.surfaceStyle != .plain
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(theme.label(reading?.title ?? "Temperatura da CPU"))
+                .font(theme.labelFont(11))
+                .tracking(theme.labelTracking)
+                .foregroundStyle(theme.secondary)
 
             HStack(alignment: .bottom, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(reading.map { MonitorFormat.decimal($0.celsius) } ?? MonitorFormat.unavailable)
-                        .font(.system(size: 39, weight: .semibold, design: .rounded))
+                        .font(theme.font(theme.decoration == .stars ? 58 : 50, theme.displayWeight))
+                        .tracking(theme.typeface == .mono ? 0 : -1.5)
                         .monospacedDigit()
+                        .foregroundStyle(theme.valueColor)
+                        .shadow(color: theme.glow ?? .clear, radius: theme.glow == nil ? 0 : 8)
                     if reading != nil {
                         Text("°C")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(MenuPalette.warmText)
+                            .font(theme.font(17, .medium))
+                            .foregroundStyle(theme.accent)
                     }
                 }
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(MonitorFormat.temperature(reading?.celsius))
                 .lineLimit(1)
                 .fixedSize()
@@ -86,78 +113,92 @@ struct MenuPanelView: View {
 
                 if reading != nil {
                     MenuSparkline(samples: monitor.history)
-                        .frame(height: 31)
-                        .padding(.bottom, 5)
+                        .frame(height: 30)
+                        .padding(.bottom, 7)
                         .accessibilityHidden(true)
                 }
             }
 
             Text(reading?.summary ?? (monitor.snapshot == nil ? "Lendo sensores…" : "Sensor indisponível"))
-                .font(.system(size: 10))
-                .foregroundStyle(MenuPalette.warmText)
+                .font(theme.labelFont(10, .regular))
+                .foregroundStyle(theme.secondary)
+                .textCase(theme.labelCase == .upper ? .uppercase : theme.labelCase == .lower ? .lowercase : nil)
                 .lineLimit(1)
+                .padding(.top, 2)
                 .help(reading?.explanation ?? "Leitura dos sensores internos")
         }
-        .padding(14)
+        .padding(card ? 14 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 13)
-                .fill(LinearGradient(
-                    colors: [Color(red: 0.17, green: 0.13, blue: 0.12), MenuPalette.surface],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 13).strokeBorder(MenuPalette.accent.opacity(0.18))
+        .background { RoundedRectangle(cornerRadius: theme.radius).themedSurface(theme) }
+    }
+
+    @ViewBuilder
+    private var metrics: some View {
+        let values: [(String, String, Double?)] = [
+            ("CPU", "cpu", system?.cpuUsage),
+            ("RAM", "memorychip", system?.memoryUsage),
+            ("SSD", "internaldrive", system?.diskUsage)
+        ]
+        if theme.surfaceStyle == .plain {
+            HStack(spacing: 0) {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, item in
+                    if index > 0, theme.decoration == .stars {
+                        Rectangle().fill(theme.line).frame(width: 1)
+                    }
+                    metric(title: item.0, value: item.2)
+                        .padding(.leading, index == 0 || theme.decoration != .stars ? 0 : 12)
+                        .padding(.trailing, index == values.count - 1 ? 0 : 12)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+        } else {
+            HStack(spacing: 8) {
+                ForEach(values, id: \.0) { item in
+                    metric(title: item.0, value: item.2)
+                        .padding(10)
+                        .background { RoundedRectangle(cornerRadius: max(theme.radius - 4, 0)).themedSurface(theme) }
+                }
+            }
         }
     }
 
-    private func gauge(title: String, icon: String, value: Double?, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(MenuPalette.secondary)
-                .labelStyle(CompactMetricLabelStyle(tint: tint))
+    private func metric(title: String, value: Double?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(theme.labelCase == .lower ? title.lowercased() : title)
+                .font(theme.labelFont(10, theme.decoration == .hud ? .bold : .medium))
+                .tracking(theme.labelTracking)
+                .foregroundStyle(theme.decoration == .hud ? theme.text : theme.secondary)
             Text(MonitorFormat.percent(value, precision: 1))
-                .font(.system(size: 21, weight: .semibold, design: .rounded))
+                .font(theme.font(19, theme.decoration == .stars ? .light : .semibold))
                 .monospacedDigit()
+                .foregroundStyle(theme.valueColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            GeometryReader { geometry in
-                Capsule().fill(MenuPalette.border)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(tint).frame(width: geometry.size.width * (value ?? 0))
-                    }
-            }
-            .frame(height: 3)
-            .accessibilityHidden(true)
+            ThemedMeter(fraction: value)
+                .padding(.top, 4)
+                .accessibilityHidden(true)
         }
-        .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(MenuPalette.surface, in: RoundedRectangle(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(MenuPalette.border) }
         .accessibilityElement(children: .combine)
+        .help(title == "CPU" ? "Fração do tempo ocupado da CPU, somando todos os núcleos no intervalo da leitura" : title == "SSD" ? "Espaço ocupado no volume de inicialização" : "")
     }
 
     private func batteryRow(_ system: SystemReading) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: system.batteryIsCharging ? "battery.100percent.bolt" : "battery.75percent")
-                .font(.system(size: 12, weight: .medium))
-            Text("Bateria")
+        let status = system.batteryIsCharging ? "carregando" : system.batteryOnAC ? "na tomada" : "na bateria"
+        return HStack(spacing: 7) {
+            Text(theme.label("Bateria") + " · " + status)
+                .tracking(theme.labelTracking / 2)
             Spacer()
-            if system.batteryIsCharging {
-                Text("Carregando")
-            } else if system.batteryOnAC {
-                Text("Na tomada")
-            }
             Text(MonitorFormat.percent(system.batteryPercentage))
                 .fontWeight(.medium)
                 .monospacedDigit()
-                .foregroundStyle(MenuPalette.text)
+                .foregroundStyle(theme.valueColor)
         }
-        .font(.system(size: 11))
-        .foregroundStyle(MenuPalette.secondary)
+        .font(theme.labelFont(11, .regular))
+        .foregroundStyle(theme.secondary)
         .padding(.horizontal, 2)
         .accessibilityElement(children: .combine)
     }
@@ -166,21 +207,32 @@ struct MenuPanelView: View {
         HStack(spacing: 8) {
             Button(action: openDashboard) {
                 HStack(spacing: 7) {
-                    Image(systemName: "waveform.path")
-                    Text("Abrir painel")
-                    Spacer(minLength: 4)
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 9, weight: .semibold))
+                    Text(theme.button("Abrir painel"))
+                        .tracking(theme.decoration == .hud ? 2 : 0)
+                    if !theme.bracketButtons {
+                        Spacer(minLength: 4)
+                        Image(systemName: theme.decoration == .hud ? "play.fill" : "arrow.up.right")
+                            .font(.system(size: theme.decoration == .hud ? 8 : 10, weight: .semibold))
+                    }
                 }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(MenuPalette.text)
-                .padding(.horizontal, 10)
-                .frame(height: 29)
+                .font(theme.font(12, theme.decoration == .hud ? .bold : .semibold))
+                .textCase(theme.decoration == .hud ? .uppercase : nil)
+                .frame(maxWidth: .infinity, alignment: theme.bracketButtons ? .center : .leading)
+                .padding(.horizontal, 13)
+                .frame(height: 32)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(MenuActionStyle())
+            .buttonStyle(ThemedButtonStyle(theme: theme, primary: true))
 
             Menu {
+                Picker("Tema", selection: $themes.themeID) {
+                    ForEach(ThemeID.allCases) { Text($0.title).tag($0) }
+                }
+                Picker("Aparência", selection: $themes.appearance) {
+                    ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
+                }
+                .disabled(!themes.themeID.isAdaptive)
+                Divider()
                 Picker("Mostrar na barra", selection: $monitor.menuDisplay) {
                     ForEach(MenuDisplay.allCases) { display in
                         Text(display.title).tag(display)
@@ -191,83 +243,177 @@ struct MenuPanelView: View {
                 Button("Encerrar Pulsar", action: quit)
                     .keyboardShortcut("q", modifiers: .command)
             } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 13, weight: .medium))
-                    .frame(width: 26, height: 24)
+                Group {
+                    if theme.bracketButtons {
+                        Text("[ ajustes ]").font(theme.font(12)).padding(.horizontal, 10)
+                    } else {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(width: 32)
+                    }
+                }
+                .foregroundStyle(theme.buttonBorder == .clear ? theme.text : theme.buttonText)
+                .frame(height: 32)
+                .background { ThemedButtonBackground(theme: theme, primary: false, pressed: false) }
+                .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel("Ajustes do Pulsar")
-            .help("Ajustes do Pulsar")
-        }
-    }
-
-    private func thermalTint(_ state: ProcessInfo.ThermalState) -> Color {
-        switch state {
-        case .nominal: MenuPalette.normal
-        case .fair: MenuPalette.accent
-        case .serious: Color(red: 1, green: 0.60, blue: 0.43)
-        case .critical: Color(red: 1, green: 0.48, blue: 0.48)
-        @unknown default: MenuPalette.secondary
+            .help("Tema, aparência e item da barra")
         }
     }
 }
 
 struct PulsarMark: View {
     let size: CGFloat
+    @Environment(\.theme) private var theme
 
     var body: some View {
-        Image(systemName: "thermometer.medium")
-            .font(.system(size: size * 0.47, weight: .semibold))
-            .foregroundStyle(MenuPalette.accent)
-            .frame(width: size, height: size)
-            .background(MenuPalette.accent.opacity(0.13), in: RoundedRectangle(cornerRadius: size * 0.29))
-            .overlay {
-                RoundedRectangle(cornerRadius: size * 0.29)
-                    .strokeBorder(MenuPalette.accent.opacity(0.24))
+        switch theme.decoration {
+        case .stars:
+            Circle()
+                .strokeBorder(theme.text.opacity(0.35))
+                .frame(width: size, height: size)
+                .overlay {
+                    Circle().fill(.white).frame(width: 7, height: 7)
+                        .shadow(color: .white.opacity(0.6), radius: 5)
+                }
+                .accessibilityHidden(true)
+        case .hud:
+            ZStack {
+                Hexagon().stroke(theme.text, lineWidth: 1.5)
+                Circle().fill(theme.accent).frame(width: size * 0.22, height: size * 0.22)
             }
+            .frame(width: size * 0.94, height: size)
             .accessibilityHidden(true)
-    }
-}
-
-private enum MenuPalette {
-    static let background = Color(red: 20 / 255, green: 20 / 255, blue: 23 / 255)
-    static let surface = Color(red: 0.113, green: 0.113, blue: 0.133)
-    static let border = Color.white.opacity(0.10)
-    static let text = Color(red: 0.96, green: 0.95, blue: 0.97)
-    static let secondary = Color(red: 0.67, green: 0.66, blue: 0.71)
-    static let accent = Color(red: 245 / 255, green: 166 / 255, blue: 106 / 255)
-    static let warmText = Color(red: 0.79, green: 0.65, blue: 0.58)
-    static let cpu = Color(red: 0.741, green: 0.659, blue: 0.961)
-    static let memory = Color(red: 0.510, green: 0.804, blue: 0.675)
-    static let disk = Color(red: 0.518, green: 0.733, blue: 0.943)
-    static let normal = Color(red: 0.59, green: 0.83, blue: 0.69)
-}
-
-private struct CompactMetricLabelStyle: LabelStyle {
-    let tint: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 5) {
-            configuration.icon.foregroundStyle(tint)
-            configuration.title
+        case .rain:
+            Text(">_")
+                .font(.system(size: size * 0.42, weight: .bold, design: .monospaced))
+                .foregroundStyle(theme.text)
+                .shadow(color: theme.glow ?? .clear, radius: 5)
+                .frame(width: size, height: size)
+                .overlay(Rectangle().stroke(theme.surfaceBorder, lineWidth: 1))
+                .accessibilityHidden(true)
+        case .none:
+            Image(systemName: "thermometer.medium")
+                .font(.system(size: size * 0.45, weight: .semibold))
+                .foregroundStyle(theme.accent)
+                .frame(width: size, height: size)
+                .background { RoundedRectangle(cornerRadius: size * 0.3).themedSurface(theme) }
+                .background {
+                    if theme.surfaceStyle == .plain {
+                        RoundedRectangle(cornerRadius: size * 0.3).fill(theme.accent.opacity(0.1))
+                    }
+                }
+                .accessibilityHidden(true)
         }
     }
 }
 
-private struct MenuActionStyle: ButtonStyle {
+private struct Hexagon: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            let w = rect.width, h = rect.height
+            path.move(to: CGPoint(x: w / 2, y: 0))
+            path.addLine(to: CGPoint(x: w, y: h * 0.25))
+            path.addLine(to: CGPoint(x: w, y: h * 0.75))
+            path.addLine(to: CGPoint(x: w / 2, y: h))
+            path.addLine(to: CGPoint(x: 0, y: h * 0.75))
+            path.addLine(to: CGPoint(x: 0, y: h * 0.25))
+            path.closeSubpath()
+        }
+    }
+}
+
+/// A usage bar drawn in the theme's meter style.
+struct ThemedMeter: View {
+    let fraction: Double?
+    var tint: Color? = nil
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        let fill = tint ?? theme.meterFill
+        let amount = max(0, min(fraction ?? 0, 1))
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            switch theme.meter {
+            case .capsule:
+                Capsule().fill(theme.meterTrack)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(fill).frame(width: width * amount)
+                    }
+            case .hairline:
+                Rectangle().fill(theme.meterTrack).frame(height: 1)
+                    .overlay(alignment: .leading) {
+                        Rectangle().fill(fill).frame(width: width * amount, height: 1)
+                    }
+                    .frame(maxHeight: .infinity)
+            case .segmented:
+                Canvas { context, size in
+                    var x: CGFloat = 0
+                    while x < size.width {
+                        let lit = x < size.width * amount
+                        context.fill(Path(CGRect(x: x, y: 0, width: 4, height: size.height)), with: .color(lit ? fill : theme.meterTrack))
+                        x += 6
+                    }
+                }
+            case .bracket:
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(theme.meterTrack).frame(height: 1)
+                    Rectangle().fill(fill).frame(width: width * amount)
+                }
+                .overlay(alignment: .leading) { Rectangle().fill(fill).frame(width: 1) }
+                .overlay(alignment: .trailing) { Rectangle().fill(fill).frame(width: 1) }
+            }
+        }
+        .frame(height: theme.meter == .hairline ? 3 : theme.meter == .capsule ? 4 : 6)
+    }
+}
+
+struct ThemedButtonStyle: ButtonStyle {
+    let theme: Theme
+    var primary = true
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background(.white.opacity(configuration.isPressed ? 0.13 : 0.065), in: RoundedRectangle(cornerRadius: 7))
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(MenuPalette.border) }
+            .foregroundStyle(primary ? theme.buttonText : theme.text)
+            .background { ThemedButtonBackground(theme: theme, primary: primary, pressed: configuration.isPressed) }
+    }
+}
+
+struct ThemedButtonBackground: View {
+    let theme: Theme
+    let primary: Bool
+    let pressed: Bool
+
+    var body: some View {
+        let shape = AnyShape(theme.buttonRadius.map { RoundedRectangle(cornerRadius: $0) } ?? RoundedRectangle(cornerRadius: 99))
+        let border = theme.buttonBorder == .clear ? Color.clear : primary ? theme.buttonBorder : theme.buttonBorder.opacity(0.55)
+        ZStack {
+            if primary {
+                shape.fill(theme.buttonFill)
+            } else if theme.surfaceStyle == .glass {
+                shape.themedSurface(theme)
+            } else if theme.buttonBorder == .clear {
+                shape.fill(theme.surface == .clear ? theme.line : theme.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
+            } else {
+                shape.fill(theme.buttonFill == .clear ? .clear : theme.background)
+            }
+            shape.fill(Color.primary.opacity(pressed ? 0.12 : 0))
+            shape.stroke(border, lineWidth: 1)
+        }
     }
 }
 
 private struct MenuSparkline: View {
     let samples: [MonitorSample]
+    @Environment(\.theme) private var theme
 
     var body: some View {
+        let color = theme.decoration == .hud ? theme.accent : theme.decoration == .stars ? theme.text : theme.accent
         Canvas { context, size in
             guard let last = samples.last else { return }
             let span: TimeInterval = 120
@@ -299,13 +445,9 @@ private struct MenuSparkline: View {
                 end = point
             }
 
-            var baseline = Path()
-            baseline.move(to: CGPoint(x: 0, y: size.height - 1))
-            baseline.addLine(to: CGPoint(x: size.width, y: size.height - 1))
-            context.stroke(baseline, with: .color(MenuPalette.accent.opacity(0.14)), lineWidth: 1)
-            context.stroke(line, with: .color(MenuPalette.accent), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+            context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: theme.decoration == .stars ? 1.1 : 1.6, lineCap: .round, lineJoin: .round))
             if let end {
-                context.fill(Path(ellipseIn: CGRect(x: end.x - 2.5, y: end.y - 2.5, width: 5, height: 5)), with: .color(MenuPalette.accent))
+                context.fill(Path(ellipseIn: CGRect(x: end.x - 2.5, y: end.y - 2.5, width: 5, height: 5)), with: .color(theme.decoration == .rain ? theme.valueColor : color))
             }
         }
     }

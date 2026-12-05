@@ -17,11 +17,13 @@ struct PulsarApp {
 @MainActor
 private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let monitor = MonitorModel()
+    private let themes = ThemeStore()
     private let popover = NSPopover()
     private var externalClickMonitor: Any?
     private var localClickMonitor: Any?
     private var statusItem: NSStatusItem?
     private var statusUpdates: AnyCancellable?
+    private var themeUpdates: AnyCancellable?
     private var dashboard: NSWindow?
     private var currentSymbol: String?
 
@@ -33,13 +35,14 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         item.button?.action = #selector(togglePopover)
         item.button?.imagePosition = .imageLeading
 
-        let content = MenuPanelView(monitor: monitor, openDashboard: { [weak self] in
-            self?.showDashboard()
-        }, quit: {
-            NSApp.terminate(nil)
-        })
+        let content = Themed(store: themes) {
+            MenuPanelView(monitor: monitor, themes: themes, openDashboard: { [weak self] in
+                self?.showDashboard()
+            }, quit: {
+                NSApp.terminate(nil)
+            })
+        }
         let hosting = NSHostingController(rootView: content)
-        hosting.view.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = hosting
         popover.delegate = self
         popover.behavior = .transient
@@ -50,8 +53,25 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
                 self?.updateStatus(snapshot: snapshot, display: display)
             }
 
+        themeUpdates = Publishers.CombineLatest(themes.$themeID, themes.$appearance)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _ in self?.applyAppearance() }
+        applyAppearance()
+
         installMainMenu()
         monitor.start()
+    }
+
+    /// Fixed themes are dark. Adaptive ones follow the chosen appearance, or the system.
+    private func applyAppearance() {
+        let appearance = themes.nsAppearance
+        popover.appearance = appearance
+        popover.contentViewController?.view.appearance = appearance
+        dashboard?.appearance = appearance
+        if popover.isShown, let content = popover.contentViewController?.view {
+            content.layoutSubtreeIfNeeded()
+            popover.contentSize = content.fittingSize
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -148,9 +168,11 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = NSColor(srgbRed: 20 / 255, green: 20 / 255, blue: 23 / 255, alpha: 1)
-        let hosting = NSHostingController(rootView: DashboardView(monitor: monitor))
+        window.appearance = themes.nsAppearance
+        // The SwiftUI backdrop paints solid themes and lets glass themes show the desktop.
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        let hosting = NSHostingController(rootView: Themed(store: themes) { DashboardView(monitor: monitor) })
         hosting.sizingOptions = []
         window.contentViewController = hosting
         window.minSize = NSSize(width: 720, height: 585)

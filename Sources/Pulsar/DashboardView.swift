@@ -2,6 +2,9 @@ import SwiftUI
 
 @MainActor
 struct DashboardView: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     @ObservedObject var monitor: MonitorModel
     @State private var series: HistorySeries = .temperature
     @State private var historyRange: HistoryRange = .fiveMinutes
@@ -45,33 +48,32 @@ struct DashboardView: View {
             .padding(.bottom, 22)
             .frame(maxWidth: .infinity)
         }
-        .background(DashboardColor.background)
-        .environment(\.colorScheme, .dark)
+        .background { ThemeBackdrop(behindWindow: true).ignoresSafeArea() }
     }
 
     private var header: some View {
         HStack(spacing: 12) {
             Image(systemName: "thermometer.medium")
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(DashboardColor.heat)
+                .foregroundStyle(palette.heat)
                 .frame(width: 42, height: 42)
-                .background(DashboardColor.heat.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                .background(palette.heat.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
                     RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(DashboardColor.heat.opacity(0.19))
+                        .strokeBorder(palette.heat.opacity(0.19))
                 }
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Pulsar")
-                    .font(.system(size: 24, weight: .semibold))
+                Text(theme.decoration == .hud ? "PULSAR" : "Pulsar")
+                    .font(theme.font(24, theme.decoration == .hud ? .bold : .semibold))
                     .tracking(-0.8)
-                    .foregroundStyle(DashboardColor.ink)
+                    .foregroundStyle(palette.ink)
                     .accessibilityAddTraits(.isHeader)
 
                 Text([monitor.deviceName, monitor.chipName].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.system(size: 11))
-                    .foregroundStyle(DashboardColor.secondary)
+                    .foregroundStyle(palette.secondary)
             }
 
             Spacer()
@@ -79,14 +81,14 @@ struct DashboardView: View {
             if let date = monitor.snapshot?.date {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(DashboardColor.green)
+                        .fill(palette.green)
                         .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
-                    Text("Atualizado às \(date.formatted(.dateTime.hour().minute().second().locale(DashboardColor.locale)))")
+                    Text("Atualizado às \(date.formatted(.dateTime.hour().minute().second().locale(DashboardPalette.locale)))")
                         .monospacedDigit()
                 }
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(DashboardColor.secondary)
+                .foregroundStyle(palette.secondary)
             }
         }
         .padding(.bottom, 3)
@@ -100,7 +102,7 @@ struct DashboardView: View {
         return UsageCard(
             title: "CPU",
             icon: "cpu",
-            tint: DashboardColor.cpu,
+            tint: palette.cpu,
             value: MonitorFormat.percent(reading?.cpuUsage, precision: 1),
             detail: subtitle ?? "Uso do processador",
             fraction: reading?.cpuUsage
@@ -114,7 +116,7 @@ struct DashboardView: View {
         return UsageCard(
             title: "Memória RAM",
             icon: "memorychip",
-            tint: DashboardColor.green,
+            tint: palette.green,
             value: MonitorFormat.memory(used),
             detail: total.map { "de \(MonitorFormat.memory($0))" } ?? "Memória em uso",
             fraction: reading?.memoryUsage
@@ -127,7 +129,7 @@ struct DashboardView: View {
         return UsageCard(
             title: "SSD de inicialização",
             icon: "internaldrive",
-            tint: DashboardColor.blue,
+            tint: palette.blue,
             value: MonitorFormat.size(reading?.diskUsed),
             detail: free.map { "usados · \(MonitorFormat.size($0)) livres" } ?? "Espaço em uso",
             fraction: reading?.diskUsage
@@ -135,69 +137,87 @@ struct DashboardView: View {
     }
 }
 
-private enum DashboardColor {
-    static let background = Color(red: 0.078, green: 0.078, blue: 0.090)
-    static let card = Color(red: 0.112, green: 0.112, blue: 0.128)
-    static let line = Color.white.opacity(0.085)
-    static let ink = Color(red: 0.960, green: 0.951, blue: 0.941)
-    static let secondary = Color(red: 0.661, green: 0.650, blue: 0.691)
-    static let heat = Color(red: 0.961, green: 0.651, blue: 0.416)
-    static let cpu = Color(red: 0.741, green: 0.659, blue: 0.961)
-    static let green = Color(red: 0.510, green: 0.804, blue: 0.675)
-    static let blue = Color(red: 0.518, green: 0.733, blue: 0.943)
-    static let red = Color(red: 1, green: 0.532, blue: 0.553)
+/// Dashboard colors derived from the selected theme.
+private struct DashboardPalette {
     static let locale = Locale(identifier: "pt_BR")
 
-    static func color(for state: ProcessInfo.ThermalState?) -> Color {
-        switch state {
-        case .nominal: green
-        case .fair: heat
-        case .serious, .critical: red
-        default: secondary
-        }
-    }
+    let theme: Theme
+
+    var card: Color { theme.surface }
+    var line: Color { theme.line }
+    var ink: Color { theme.text }
+    var secondary: Color { theme.secondary }
+    var heat: Color { theme.accent }
+    var cpu: Color { theme.cpuColor }
+    var green: Color { theme.memoryColor }
+    var blue: Color { theme.diskColor }
+    var network: Color { theme.networkColor }
+    var red: Color { theme.critical }
+    var selection: Color { theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07) }
+    var well: Color { theme.isDark ? Color.white.opacity(0.033) : Color.black.opacity(0.035) }
+
+    func color(for state: ProcessInfo.ThermalState?) -> Color { theme.thermal(state) }
 }
 
 private struct DashboardCard<Content: View>: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     var tint: Color? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme.radius == 0 ? 0 : 16)
         content
             .background {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(DashboardColor.card)
-                    .overlay {
-                        if let tint {
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [tint.opacity(0.12), tint.opacity(0.015), .clear],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
-                        }
-                    }
+                if theme.surfaceStyle == .glass {
+                    shape.themedSurface(theme)
+                } else {
+                    shape.fill(palette.card)
+                }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(tint?.opacity(0.19) ?? DashboardColor.line)
-                    .allowsHitTesting(false)
+                if let tint, theme.surfaceStyle != .glass {
+                    shape
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.10), tint.opacity(0.01), .clear],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if theme.surfaceStyle != .glass {
+                    shape
+                        .strokeBorder(theme.surfaceBorder)
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if theme.decoration == .hud {
+                    HUDCorners(color: theme.text, length: 12)
+                }
             }
     }
 }
 
 private struct DashboardHeading: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let text: String
     let icon: String
     let tint: Color
 
     var body: some View {
         Label {
-            Text(text)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(DashboardColor.ink)
+            Text(theme.labelCase == .sentence ? text : theme.label(text))
+                .font(theme.labelFont(12, .semibold))
+                .tracking(theme.labelTracking)
+                .foregroundStyle(palette.ink)
         } icon: {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
@@ -209,46 +229,51 @@ private struct DashboardHeading: View {
 }
 
 private struct TemperatureCard: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let reading: TemperatureReading?
     let thermalState: ProcessInfo.ThermalState?
 
     var body: some View {
-        DashboardCard(tint: DashboardColor.heat) {
+        DashboardCard(tint: palette.heat) {
             VStack(alignment: .leading, spacing: 0) {
                 DashboardHeading(
                     text: reading?.title ?? "Temperatura da CPU",
                     icon: "thermometer.medium",
-                    tint: DashboardColor.heat
+                    tint: palette.heat
                 )
 
                 Spacer(minLength: 10)
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(reading.map { MonitorFormat.decimal($0.celsius) } ?? MonitorFormat.unavailable)
-                    .font(.system(size: 50, weight: .medium, design: .monospaced))
-                    .tracking(-4)
+                    .font(theme.font(50, theme.displayWeight))
+                    .tracking(theme.typeface == .mono ? -2 : -1.5)
+                    .monospacedDigit()
+                    .shadow(color: theme.glow ?? .clear, radius: theme.glow == nil ? 0 : 8)
                     .contentTransition(.numericText())
 
                     if reading != nil {
                         Text("°C")
                             .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(DashboardColor.heat)
+                            .foregroundStyle(palette.heat)
                     }
                 }
-                .foregroundStyle(DashboardColor.ink)
+                .foregroundStyle(theme.valueColor)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(MonitorFormat.temperature(reading?.celsius))
 
                 if let thermalState {
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(DashboardColor.color(for: thermalState))
+                            .fill(palette.color(for: thermalState))
                             .frame(width: 6, height: 6)
                             .accessibilityHidden(true)
                         Text(MonitorFormat.thermal(thermalState))
                             .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(DashboardColor.color(for: thermalState))
+                    .foregroundStyle(palette.color(for: thermalState))
                     .padding(.top, 7)
                     .accessibilityLabel("Estado térmico: \(MonitorFormat.thermal(thermalState))")
                 }
@@ -257,7 +282,7 @@ private struct TemperatureCard: View {
 
                 Text(reading?.summary ?? "Sensor indisponível")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(DashboardColor.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(2)
                     .help(reading?.explanation ?? "Leitura dos sensores internos")
             }
@@ -269,6 +294,9 @@ private struct TemperatureCard: View {
 }
 
 private struct UsageCard: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let title: String
     let icon: String
     let tint: Color
@@ -282,17 +310,17 @@ private struct UsageCard: View {
                 DashboardHeading(text: title, icon: icon, tint: tint)
 
                 Text(value)
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(theme.font(26, theme.decoration == .stars ? .light : .semibold))
                     .monospacedDigit()
                     .tracking(-0.6)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .foregroundStyle(DashboardColor.ink)
+                    .foregroundStyle(theme.valueColor)
                     .padding(.top, 8)
 
                 Text(detail)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(DashboardColor.secondary)
+                    .foregroundStyle(palette.secondary)
                     .lineLimit(1)
                     .padding(.top, 2)
 
@@ -313,17 +341,7 @@ private struct MeterTrack: View {
     let tint: Color
 
     var body: some View {
-        GeometryReader { proxy in
-            Capsule()
-                .fill(DashboardColor.line)
-                .overlay(alignment: .leading) {
-                    if let fraction {
-                        Capsule()
-                            .fill(tint)
-                            .frame(width: proxy.size.width * max(0, min(fraction, 1)))
-                    }
-                }
-        }
+        ThemedMeter(fraction: fraction, tint: tint)
     }
 }
 
@@ -333,10 +351,10 @@ private enum HistorySeries: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var tint: Color {
+    func tint(_ palette: DashboardPalette) -> Color {
         switch self {
-        case .temperature: DashboardColor.heat
-        case .cpu: DashboardColor.cpu
+        case .temperature: palette.heat
+        case .cpu: palette.cpu
         }
     }
 
@@ -396,6 +414,9 @@ private struct HistoryPoint {
 }
 
 private struct HistoryCard: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let samples: [MonitorSample]
     @Binding var series: HistorySeries
     @Binding var range: HistoryRange
@@ -415,7 +436,7 @@ private struct HistoryCard: View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 9) {
-                    DashboardHeading(text: "Histórico", icon: "chart.xyaxis.line", tint: DashboardColor.secondary)
+                    DashboardHeading(text: "Histórico", icon: "chart.xyaxis.line", tint: palette.secondary)
                     Spacer(minLength: 4)
                     rangePicker
                 }
@@ -427,7 +448,7 @@ private struct HistoryCard: View {
                         Text(series.label(for: selected.value))
                             .font(.system(size: 10, weight: .semibold))
                             .monospacedDigit()
-                            .foregroundStyle(series.tint)
+                            .foregroundStyle(series.tint(palette))
                     }
                 }
                 .padding(.top, 12)
@@ -446,7 +467,7 @@ private struct HistoryCard: View {
                     Text(relativeLabel(span))
                     Spacer()
                     if let selected {
-                        Text(selected.date.formatted(.dateTime.hour().minute().second().locale(DashboardColor.locale)))
+                        Text(selected.date.formatted(.dateTime.hour().minute().second().locale(DashboardPalette.locale)))
                     } else {
                         Text(relativeLabel(span / 2))
                     }
@@ -454,7 +475,7 @@ private struct HistoryCard: View {
                     Text("Agora")
                 }
                 .font(.system(size: 9, weight: .medium, design: .monospaced))
-                .foregroundStyle(DashboardColor.secondary)
+                .foregroundStyle(palette.secondary)
                 .padding(.trailing, HistoryPlot.axisWidth)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
@@ -474,17 +495,17 @@ private struct HistoryCard: View {
                     Text(option.title)
                         .font(.system(size: 10, weight: .medium))
                         .lineLimit(1)
-                        .foregroundStyle(option == range ? DashboardColor.ink : DashboardColor.secondary)
+                        .foregroundStyle(option == range ? palette.ink : palette.secondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(option == range ? Color.white.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 4))
+                        .background(option == range ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 4))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(option == range ? .isSelected : [])
             }
         }
         .padding(2)
-        .background(Color.black.opacity(0.20), in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.well, in: RoundedRectangle(cornerRadius: 6))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Janela de tempo")
     }
@@ -498,15 +519,15 @@ private struct HistoryCard: View {
                 } label: {
                     HStack(spacing: 5) {
                         Circle()
-                            .fill(option.tint.opacity(option == series ? 1 : 0.48))
+                            .fill(option.tint(palette).opacity(option == series ? 1 : 0.48))
                             .frame(width: 5, height: 5)
                         Text(option.rawValue)
                             .font(.system(size: 10, weight: .medium))
                     }
-                    .foregroundStyle(option == series ? DashboardColor.ink : DashboardColor.secondary)
+                    .foregroundStyle(option == series ? palette.ink : palette.secondary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(option == series ? option.tint.opacity(0.10) : .clear, in: Capsule())
+                    .background(option == series ? option.tint(palette).opacity(0.10) : .clear, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(option == series ? .isSelected : [])
@@ -555,6 +576,9 @@ private struct HistoryCard: View {
 }
 
 private struct HistoryPlot: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     static let axisWidth: CGFloat = 33
 
     let segments: [[HistoryPoint]]
@@ -579,11 +603,11 @@ private struct HistoryPlot: View {
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: width, y: y))
                     }
-                    context.stroke(line, with: .color(DashboardColor.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    context.stroke(line, with: .color(palette.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     context.draw(
                         Text(series.tick(for: value))
                             .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(DashboardColor.secondary),
+                            .foregroundStyle(palette.secondary),
                         at: CGPoint(x: size.width, y: y),
                         anchor: .trailing
                     )
@@ -609,12 +633,12 @@ private struct HistoryPlot: View {
                     context.fill(
                         area,
                         with: .linearGradient(
-                            Gradient(colors: [series.tint.opacity(0.26), series.tint.opacity(0.02)]),
+                            Gradient(colors: [series.tint(palette).opacity(0.26), series.tint(palette).opacity(0.02)]),
                             startPoint: CGPoint(x: 0, y: top),
                             endPoint: CGPoint(x: 0, y: bottom)
                         )
                     )
-                    context.stroke(stroke, with: .color(series.tint), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                    context.stroke(stroke, with: .color(series.tint(palette)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
                 }
 
                 if let point = selected ?? segments.last?.last {
@@ -624,7 +648,7 @@ private struct HistoryPlot: View {
                             path.move(to: CGPoint(x: point.x, y: top))
                             path.addLine(to: CGPoint(x: point.x, y: bottom))
                         }
-                        context.stroke(line, with: .color(series.tint.opacity(0.4)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        context.stroke(line, with: .color(series.tint(palette).opacity(0.4)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
                     }
                     drawPoint(point, in: context)
                 }
@@ -633,7 +657,7 @@ private struct HistoryPlot: View {
                 if segments.isEmpty {
                     Text("Aguardando leituras")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(DashboardColor.secondary)
+                        .foregroundStyle(palette.secondary)
                         .padding(.trailing, Self.axisWidth)
                 }
             }
@@ -660,24 +684,27 @@ private struct HistoryPlot: View {
 
     private func drawPoint(_ point: CGPoint, in context: GraphicsContext) {
         let dot = Path(ellipseIn: CGRect(x: point.x - 3, y: point.y - 3, width: 6, height: 6))
-        context.fill(dot, with: .color(series.tint))
-        context.stroke(dot, with: .color(DashboardColor.card), lineWidth: 1)
+        context.fill(dot, with: .color(series.tint(palette)))
+        context.stroke(dot, with: .color(palette.card), lineWidth: 1)
     }
 }
 
 private struct CoreCard: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let reading: SystemReading?
 
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    DashboardHeading(text: "Uso por núcleo", icon: "square.grid.2x2", tint: DashboardColor.cpu)
+                    DashboardHeading(text: "Uso por núcleo", icon: "square.grid.2x2", tint: palette.cpu)
                     Spacer(minLength: 3)
                     if let count = reading?.processorCount {
                         Text("\(count) \(count == 1 ? "núcleo" : "núcleos")")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(DashboardColor.secondary)
+                            .foregroundStyle(palette.secondary)
                     }
                 }
 
@@ -692,7 +719,7 @@ private struct CoreCard: View {
                 } else {
                     Text("Aguardando leituras")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(DashboardColor.secondary)
+                        .foregroundStyle(palette.secondary)
                 }
 
                 if let reading {
@@ -704,7 +731,7 @@ private struct CoreCard: View {
                     if !groups.isEmpty {
                         Text(groups.joined(separator: " · "))
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(DashboardColor.secondary)
+                            .foregroundStyle(palette.secondary)
                     }
                 }
             }
@@ -715,6 +742,9 @@ private struct CoreCard: View {
 }
 
 private struct CoreCell: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let index: Int
     let fraction: Double?
 
@@ -731,12 +761,12 @@ private struct CoreCell: View {
                     value
                 }
             }
-            MeterTrack(fraction: fraction, tint: DashboardColor.cpu)
+            MeterTrack(fraction: fraction, tint: palette.cpu)
                 .frame(height: 3)
         }
         .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.033), in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.well, in: RoundedRectangle(cornerRadius: min(6, theme.radius)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Núcleo \(index)")
         .accessibilityValue(MonitorFormat.percent(fraction))
@@ -745,25 +775,28 @@ private struct CoreCell: View {
     private var number: some View {
         Text("\(index)")
             .font(.system(size: 8, weight: .medium, design: .monospaced))
-            .foregroundStyle(DashboardColor.secondary)
+            .foregroundStyle(palette.secondary)
             .lineLimit(1)
     }
 
     private var value: some View {
         Text(MonitorFormat.percent(fraction))
             .font(.system(size: 9, weight: .semibold, design: .monospaced))
-            .foregroundStyle(DashboardColor.ink)
+            .foregroundStyle(palette.ink)
             .lineLimit(1)
     }
 }
 
 private struct SystemActivityCard: View {
+    @Environment(\.theme) private var theme
+    private var palette: DashboardPalette { DashboardPalette(theme: theme) }
+
     let reading: SystemReading?
 
     var body: some View {
         DashboardCard {
             VStack(alignment: .leading, spacing: 10) {
-                DashboardHeading(text: "Sistema", icon: "waveform.path", tint: DashboardColor.secondary)
+                DashboardHeading(text: "Sistema", icon: "waveform.path", tint: palette.secondary)
 
                 VStack(spacing: 7) {
                     row("Bateria", icon: "battery.75percent") {
@@ -797,16 +830,16 @@ private struct SystemActivityCard: View {
     private var memoryPressure: some View {
         let state = reading?.memoryPressure
         let detail: (String, Color) = switch state {
-        case .normal: ("Normal", DashboardColor.green)
-        case .warning: ("Elevada", DashboardColor.heat)
-        case .critical: ("Crítica", DashboardColor.red)
-        default: ("—", DashboardColor.secondary)
+        case .normal: ("Normal", palette.green)
+        case .warning: ("Elevada", palette.heat)
+        case .critical: ("Crítica", palette.red)
+        default: ("—", palette.secondary)
         }
 
         return HStack(spacing: 6) {
             if let compressed = reading?.memoryCompressed, compressed > 0 {
                 Text("\(MonitorFormat.memory(compressed)) compr.")
-                    .foregroundStyle(DashboardColor.secondary)
+                    .foregroundStyle(palette.secondary)
                     .help("Memória comprimida")
                     .accessibilityLabel("Memória comprimida: \(MonitorFormat.memory(compressed))")
             }
@@ -820,11 +853,11 @@ private struct SystemActivityCard: View {
             Image(systemName: icon)
                 .font(.system(size: 10))
                 .frame(width: 15)
-                .foregroundStyle(DashboardColor.secondary)
+                .foregroundStyle(palette.secondary)
                 .accessibilityHidden(true)
 
             Text(label)
-                .foregroundStyle(DashboardColor.secondary)
+                .foregroundStyle(palette.secondary)
                 .lineLimit(1)
 
             Spacer(minLength: 2)
@@ -832,7 +865,7 @@ private struct SystemActivityCard: View {
             value()
                 .fontWeight(.medium)
                 .monospacedDigit()
-                .foregroundStyle(DashboardColor.ink)
+                .foregroundStyle(palette.ink)
                 .lineLimit(1)
         }
         .font(.system(size: 10))
@@ -845,7 +878,7 @@ private struct SystemActivityCard: View {
         } icon: {
             Image(systemName: icon)
                 .font(.system(size: 8, weight: .semibold))
-                .foregroundStyle(DashboardColor.blue)
+                .foregroundStyle(palette.network)
         }
         .accessibilityLabel(label)
         .accessibilityValue(MonitorFormat.rate(value))
