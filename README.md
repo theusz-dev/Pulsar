@@ -2,13 +2,13 @@
 
 Pulsar é um monitor para macOS que mostra a temperatura da CPU direto na barra de menus. Criei o app porque queria acompanhar o calor do meu MacBook Air M5, que não tem ventoinha, enquanto trabalhava.
 
-[Conheça o Pulsar](https://theusz-dev.github.io/pulsar/)
+[Conheça o Pulsar](https://theusz-dev.github.io/Pulsar/)
 
 ## Baixar e usar
 
 Requer um Mac com **Apple Silicon e macOS 14 ou posterior**. Testado em um MacBook Air M5.
 
-1. Baixe `Pulsar-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/pulsar/releases/latest).
+1. Baixe `Pulsar-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/Pulsar/releases/latest).
 2. Extraia o ZIP, mova `Pulsar.app` para **Aplicativos** e abra o app.
 3. Clique no pulso na barra de menus para ver temperatura, CPU, RAM, SSD e bateria. Use **Abrir painel** para consultar os gráficos e os detalhes.
 
