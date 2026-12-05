@@ -10,7 +10,7 @@ Requer um Mac com **Apple Silicon e macOS 14 ou posterior**. Testado em um MacBo
 
 1. Baixe `Pulsar-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/pulsar/releases/latest).
 2. Extraia o ZIP, mova `Pulsar.app` para **Aplicativos** e abra o app.
-3. Clique no termômetro na barra de menus para ver temperatura, CPU, RAM, SSD e bateria. Use **Abrir painel** para consultar os gráficos e os detalhes.
+3. Clique no pulso na barra de menus para ver temperatura, CPU, RAM, SSD e bateria. Use **Abrir painel** para consultar os gráficos e os detalhes.
 
 A distribuição é assinada localmente, sem notarização da Apple. Se o macOS bloquear a primeira abertura, consulte as [orientações da Apple para abrir apps baixados](https://support.apple.com/pt-br/102445).
 

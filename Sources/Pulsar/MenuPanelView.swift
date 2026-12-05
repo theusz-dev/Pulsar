@@ -311,9 +311,9 @@ struct PulsarMark: View {
                 .overlay(Rectangle().stroke(theme.surfaceBorder, lineWidth: 1))
                 .accessibilityHidden(true)
         case .none:
-            Image(systemName: "thermometer.medium")
-                .font(.system(size: size * 0.45, weight: .semibold))
-                .foregroundStyle(theme.accent)
+            PulseShape()
+                .stroke(theme.accent, style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round, lineJoin: .round))
+                .frame(width: size * 0.56, height: size * 0.56)
                 .frame(width: size, height: size)
                 .background { RoundedRectangle(cornerRadius: size * 0.3).themedSurface(theme) }
                 .background {

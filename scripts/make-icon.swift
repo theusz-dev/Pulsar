@@ -16,9 +16,9 @@ func makeIcon(pixels: Int) -> NSBitmapImageRep {
 
     let tile = CGRect(x: 80, y: 80, width: 864, height: 864)
     let silhouette = CGPath(roundedRect: tile, cornerWidth: 195, cornerHeight: 195, transform: nil)
-    let top = CGColor(srgbRed: 0.19, green: 0.17, blue: 0.19, alpha: 1)
-    let bottom = CGColor(srgbRed: 0.081, green: 0.075, blue: 0.09, alpha: 1)
-    let warm = CGColor(srgbRed: 0.96, green: 0.65, blue: 0.42, alpha: 1)
+    let top = CGColor(srgbRed: 0.15, green: 0.16, blue: 0.13, alpha: 1)
+    let bottom = CGColor(srgbRed: 0.075, green: 0.08, blue: 0.065, alpha: 1)
+    let lime = CGColor(srgbRed: 0.64, green: 0.90, blue: 0.21, alpha: 1)
 
     context.saveGState()
     context.setShadow(offset: CGSize(width: 0, height: -15), blur: 26, color: CGColor(gray: 0, alpha: 0.33))
@@ -40,28 +40,19 @@ func makeIcon(pixels: Int) -> NSBitmapImageRep {
     context.strokePath()
     context.restoreGState()
 
-    let outline = CGMutablePath()
-    outline.move(to: CGPoint(x: 457, y: 446))
-    outline.addLine(to: CGPoint(x: 457, y: 667))
-    outline.addArc(center: CGPoint(x: 512, y: 667), radius: 55, startAngle: .pi, endAngle: 0, clockwise: true)
-    outline.addLine(to: CGPoint(x: 567, y: 446))
-    outline.addArc(center: CGPoint(x: 512, y: 365), radius: 98, startAngle: .pi / 3.3, endAngle: .pi * 2 / 3.0, clockwise: true)
-    outline.closeSubpath()
+    // The same heartbeat line as the menu bar item (PulseIcon), drawn on a 16-unit grid.
+    let unit: CGFloat = 46
+    let origin = CGPoint(x: 512 - 8 * unit, y: 512 - 8.75 * unit)
+    let points: [(CGFloat, CGFloat)] = [(1, 8), (4.5, 8), (6.5, 13.1), (9.5, 4.4), (11.5, 8), (15, 8)]
+    let pulse = CGMutablePath()
+    pulse.addLines(between: points.map { CGPoint(x: origin.x + $0.0 * unit, y: origin.y + $0.1 * unit) })
 
-    context.setShadow(offset: .zero, blur: 32, color: warm.copy(alpha: 0.32))
-    context.setLineWidth(29)
-    context.setLineJoin(.round)
-    context.setStrokeColor(warm)
-    context.addPath(outline)
-    context.strokePath()
-    context.setShadow(offset: .zero, blur: 0, color: nil)
-
-    context.setFillColor(warm)
-    context.fillEllipse(in: CGRect(x: 461, y: 314, width: 102, height: 102))
-    context.setLineWidth(35)
+    context.setLineWidth(1.7 * unit)
     context.setLineCap(.round)
-    context.move(to: CGPoint(x: 512, y: 365))
-    context.addLine(to: CGPoint(x: 512, y: 572))
+    context.setLineJoin(.round)
+    context.setStrokeColor(lime)
+    context.setShadow(offset: .zero, blur: 48, color: lime.copy(alpha: 0.45))
+    context.addPath(pulse)
     context.strokePath()
 
     return NSBitmapImageRep(cgImage: context.makeImage()!)

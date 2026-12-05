@@ -55,9 +55,9 @@ struct DashboardView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "thermometer.medium")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(palette.heat)
+            PulseShape()
+                .stroke(palette.heat, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                .frame(width: 24, height: 24)
                 .frame(width: 42, height: 42)
                 .background(palette.heat.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
                 .overlay {
