@@ -2,9 +2,11 @@
 
 Temper é um monitor para macOS que mostra a temperatura da CPU direto na barra de menus. Criei o app porque queria acompanhar o calor do meu MacBook Air M5, que não tem ventoinha, enquanto trabalhava.
 
+[Conheça o Temper](https://theusz-dev.github.io/temper/)
+
 ## Baixar e usar
 
-**Requisitos** Mac com Apple Silicon e macOS 14 ou posterior. Testado em um MacBook Air M5.
+Requer um Mac com **Apple Silicon e macOS 14 ou posterior**. Testado em um MacBook Air M5.
 
 1. Baixe `Temper-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/temper/releases/latest).
 2. Extraia o ZIP, mova `Temper.app` para **Aplicativos** e abra o app.
