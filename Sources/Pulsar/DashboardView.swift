@@ -17,12 +17,14 @@ struct DashboardView: View {
                 HStack(spacing: 12) {
                     TemperatureCard(
                         reading: monitor.snapshot?.temperature,
-                        thermalState: monitor.snapshot?.system.thermalState
+                        thermalState: monitor.snapshot?.system.thermalState,
+                        unit: monitor.temperatureUnit
                     )
                     .frame(width: 224)
 
                     HistoryCard(
                         samples: monitor.history,
+                        unit: monitor.temperatureUnit,
                         series: $series,
                         range: $historyRange
                     )
@@ -90,8 +92,32 @@ struct DashboardView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(palette.secondary)
             }
+
+            settingsMenu
         }
         .padding(.bottom, 3)
+    }
+
+    private var settingsMenu: some View {
+        Menu {
+            ReadingSettings(monitor: monitor)
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(palette.ink)
+                .frame(width: 32, height: 28)
+                .background(palette.well, in: RoundedRectangle(cornerRadius: min(7, theme.radius)))
+                .overlay {
+                    RoundedRectangle(cornerRadius: min(7, theme.radius)).strokeBorder(palette.line)
+                }
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Ajustes de leitura")
+        .help("Unidade de temperatura e barra de menus")
     }
 
     private var cpuCard: UsageCard {
@@ -234,6 +260,7 @@ private struct TemperatureCard: View {
 
     let reading: TemperatureReading?
     let thermalState: ProcessInfo.ThermalState?
+    let unit: TemperatureUnit
 
     var body: some View {
         DashboardCard(tint: palette.heat) {
@@ -247,7 +274,7 @@ private struct TemperatureCard: View {
                 Spacer(minLength: 10)
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(reading.map { MonitorFormat.decimal($0.celsius) } ?? MonitorFormat.unavailable)
+                    Text(reading.map { MonitorFormat.decimal(unit.convert($0.celsius)) } ?? MonitorFormat.unavailable)
                     .font(theme.font(50, theme.displayWeight))
                     .tracking(theme.typeface == .mono ? -2 : -1.5)
                     .monospacedDigit()
@@ -255,14 +282,14 @@ private struct TemperatureCard: View {
                     .contentTransition(.numericText())
 
                     if reading != nil {
-                        Text("°C")
+                        Text(unit.symbol)
                             .font(.system(size: 21, weight: .medium))
                             .foregroundStyle(palette.heat)
                     }
                 }
                 .foregroundStyle(theme.valueColor)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(MonitorFormat.temperature(reading?.celsius))
+                .accessibilityLabel(MonitorFormat.temperature(reading?.celsius, unit: unit))
 
                 if let thermalState {
                     HStack(spacing: 6) {
@@ -358,31 +385,32 @@ private enum HistorySeries: String, CaseIterable, Identifiable {
         }
     }
 
-    func value(in sample: MonitorSample) -> Double? {
+    /// Temperatures come back already converted to `unit`.
+    func value(in sample: MonitorSample, unit: TemperatureUnit) -> Double? {
         switch self {
-        case .temperature: sample.temperature?.celsius
+        case .temperature: sample.temperature.map { unit.convert($0.celsius) }
         case .cpu: sample.cpuUsage
         }
     }
 
-    func label(for value: Double) -> String {
+    func label(for value: Double, unit: TemperatureUnit) -> String {
         switch self {
-        case .temperature: MonitorFormat.temperature(value)
+        case .temperature: "\(MonitorFormat.decimal(value)) \(unit.symbol)"
         case .cpu: MonitorFormat.percent(value, precision: 1)
         }
     }
 
-    func tick(for value: Double) -> String {
+    func tick(for value: Double, unit: TemperatureUnit) -> String {
         switch self {
-        case .temperature: "\(Int(value))°"
+        case .temperature: "\(Int(value))\(unit.compactSymbol)"
         case .cpu: "\(Int((value * 100).rounded()))%"
         }
     }
 
-    func scale(for values: [Double]) -> ClosedRange<Double> {
+    func scale(for values: [Double], unit: TemperatureUnit) -> ClosedRange<Double> {
         switch self {
         case .temperature:
-            guard let low = values.min(), let high = values.max() else { return 30...70 }
+            guard let low = values.min(), let high = values.max() else { return unit.convert(30)...unit.convert(70) }
             let steps: [Double] = [5, 10, 20, 40]
             let step = steps.first { step in
                 let upperTick = ((high + 2) / step).rounded(.up)
@@ -418,6 +446,7 @@ private struct HistoryCard: View {
     private var palette: DashboardPalette { DashboardPalette(theme: theme) }
 
     let samples: [MonitorSample]
+    let unit: TemperatureUnit
     @Binding var series: HistorySeries
     @Binding var range: HistoryRange
     @State private var cursor: Double?
@@ -445,7 +474,7 @@ private struct HistoryCard: View {
                     seriesPicker
                     Spacer(minLength: 4)
                     if let selected {
-                        Text(series.label(for: selected.value))
+                        Text(series.label(for: selected.value, unit: unit))
                             .font(.system(size: 10, weight: .semibold))
                             .monospacedDigit()
                             .foregroundStyle(series.tint(palette))
@@ -458,7 +487,8 @@ private struct HistoryCard: View {
                     segments: segments,
                     span: span,
                     series: series,
-                    bounds: series.scale(for: points.map(\.value)),
+                    unit: unit,
+                    bounds: series.scale(for: points.map(\.value), unit: unit),
                     selected: selected,
                     cursor: $cursor
                 )
@@ -546,7 +576,7 @@ private struct HistoryCard: View {
             let age = last.seconds(since: sample)
             guard age <= span else { continue }
 
-            let value = series.value(in: sample)
+            let value = series.value(in: sample, unit: unit)
             let continuous = previous.map {
                 sample.follows($0) && (series != .temperature || sample.usesSameTemperatureSource(as: $0))
             } ?? false
@@ -584,6 +614,7 @@ private struct HistoryPlot: View {
     let segments: [[HistoryPoint]]
     let span: TimeInterval
     let series: HistorySeries
+    let unit: TemperatureUnit
     let bounds: ClosedRange<Double>
     let selected: HistoryPoint?
     @Binding var cursor: Double?
@@ -605,7 +636,7 @@ private struct HistoryPlot: View {
                     }
                     context.stroke(line, with: .color(palette.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                     context.draw(
-                        Text(series.tick(for: value))
+                        Text(series.tick(for: value, unit: unit))
                             .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(palette.secondary),
                         at: CGPoint(x: size.width, y: y),
@@ -673,7 +704,7 @@ private struct HistoryPlot: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Histórico de \(series.rawValue)")
-        .accessibilityValue(segments.last?.last.map { series.label(for: $0.value) } ?? "Aguardando leituras")
+        .accessibilityValue(segments.last?.last.map { series.label(for: $0.value, unit: unit) } ?? "Aguardando leituras")
     }
 
     private func position(_ point: HistoryPoint, width: CGFloat, height: CGFloat, top: CGFloat) -> CGPoint {

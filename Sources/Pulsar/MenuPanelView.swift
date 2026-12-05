@@ -83,6 +83,7 @@ struct MenuPanelView: View {
 
     private var temperatureBlock: some View {
         let reading = monitor.snapshot?.temperature
+        let unit = monitor.temperatureUnit
         let card = theme.surfaceStyle != .plain
         return VStack(alignment: .leading, spacing: 6) {
             Text(theme.label(reading?.title ?? "Temperatura da CPU"))
@@ -92,20 +93,20 @@ struct MenuPanelView: View {
 
             HStack(alignment: .bottom, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(reading.map { MonitorFormat.decimal($0.celsius) } ?? MonitorFormat.unavailable)
+                    Text(reading.map { MonitorFormat.decimal(unit.convert($0.celsius)) } ?? MonitorFormat.unavailable)
                         .font(theme.font(theme.decoration == .stars ? 58 : 50, theme.displayWeight))
                         .tracking(theme.typeface == .mono ? 0 : -1.5)
                         .monospacedDigit()
                         .foregroundStyle(theme.valueColor)
                         .shadow(color: theme.glow ?? .clear, radius: theme.glow == nil ? 0 : 8)
                     if reading != nil {
-                        Text("°C")
+                        Text(unit.symbol)
                             .font(theme.font(17, .medium))
                             .foregroundStyle(theme.accent)
                     }
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(MonitorFormat.temperature(reading?.celsius))
+                .accessibilityLabel(MonitorFormat.temperature(reading?.celsius, unit: unit))
                 .lineLimit(1)
                 .fixedSize()
 
@@ -233,12 +234,7 @@ struct MenuPanelView: View {
                 }
                 .disabled(!themes.themeID.isAdaptive)
                 Divider()
-                Picker("Mostrar na barra", selection: $monitor.menuDisplay) {
-                    ForEach(MenuDisplay.allCases) { display in
-                        Text(display.title).tag(display)
-                    }
-                }
-                .pickerStyle(.inline)
+                ReadingSettings(monitor: monitor)
                 Divider()
                 Button("Encerrar Pulsar", action: quit)
                     .keyboardShortcut("q", modifiers: .command)
@@ -262,8 +258,25 @@ struct MenuPanelView: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel("Ajustes do Pulsar")
-            .help("Tema, aparência e item da barra")
+            .help("Tema, aparência, unidade e barra de menus")
         }
+    }
+}
+
+/// Unit and menu bar choices, shared by the popover and dashboard settings menus.
+struct ReadingSettings: View {
+    @ObservedObject var monitor: MonitorModel
+
+    var body: some View {
+        Picker("Unidade de temperatura", selection: $monitor.temperatureUnit) {
+            ForEach(TemperatureUnit.allCases) { Text($0.title).tag($0) }
+        }
+        Toggle("Mostrar valor na barra", isOn: $monitor.showsMenuValue)
+        Picker("Valor na barra", selection: $monitor.menuDisplay) {
+            ForEach(MenuDisplay.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.inline)
+        .disabled(!monitor.showsMenuValue)
     }
 }
 

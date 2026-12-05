@@ -25,7 +25,8 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
     private var statusUpdates: AnyCancellable?
     private var themeUpdates: AnyCancellable?
     private var dashboard: NSWindow?
-    private var currentDisplay: MenuDisplay?
+    /// SF Symbol name in the status item, or `pulse` for the Pulsar mark.
+    private var currentIcon: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -48,10 +49,12 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         popover.behavior = .transient
         popover.contentSize = hosting.view.fittingSize
 
-        statusUpdates = Publishers.CombineLatest(monitor.$snapshot, monitor.$menuDisplay)
-            .sink { [weak self] snapshot, display in
-                self?.updateStatus(snapshot: snapshot, display: display)
-            }
+        statusUpdates = Publishers.CombineLatest4(
+            monitor.$snapshot, monitor.$menuDisplay, monitor.$showsMenuValue, monitor.$temperatureUnit
+        )
+        .sink { [weak self] snapshot, display, showsValue, unit in
+            self?.updateStatus(snapshot: snapshot, display: showsValue ? display : nil, unit: unit)
+        }
 
         themeUpdates = Publishers.CombineLatest(themes.$themeID, themes.$appearance)
             .receive(on: RunLoop.main)
@@ -123,10 +126,13 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         popover.close()
     }
 
-    private func updateStatus(snapshot: MonitorSnapshot?, display: MenuDisplay) {
+    /// A `nil` display shows only the Pulsar mark, keeping readings for the popover.
+    private func updateStatus(snapshot: MonitorSnapshot?, display: MenuDisplay?, unit: TemperatureUnit) {
         guard let button = statusItem?.button else { return }
-        if currentDisplay != display {
-            if let symbol = display.symbol {
+        let symbol = display?.symbol
+        let icon = symbol ?? "pulse"
+        if currentIcon != icon {
+            if let symbol {
                 let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
                 let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
                     .withSymbolConfiguration(configuration)
@@ -135,16 +141,16 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
             } else {
                 button.image = PulseIcon.image
             }
-            currentDisplay = display
+            currentIcon = icon
         }
 
-        let value = display.value(in: snapshot)
+        let value = display?.value(in: snapshot, unit: unit)
         button.attributedTitle = NSAttributedString(
             string: value ?? "",
             attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)]
         )
         let temperature = display == .temperature ? snapshot?.temperature : nil
-        let title = temperature?.title ?? display.title
+        let title = temperature?.title ?? display?.title ?? ""
         button.setAccessibilityLabel(value.map { "Pulsar, \(title), \($0)" } ?? "Pulsar")
         button.toolTip = value.map {
             "Pulsar · \(title): \($0)" + (temperature.map { "\n\($0.summary)" } ?? "")

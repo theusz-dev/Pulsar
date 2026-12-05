@@ -2,7 +2,7 @@ import Combine
 import Foundation
 
 enum MenuDisplay: String, CaseIterable, Identifiable {
-    case temperature, cpu, memory, icon
+    case temperature, cpu, memory
 
     var id: Self { self }
 
@@ -11,29 +11,64 @@ enum MenuDisplay: String, CaseIterable, Identifiable {
         case .temperature: "Temperatura"
         case .cpu: "Uso de CPU"
         case .memory: "Uso de RAM"
-        case .icon: "Somente ícone"
         }
     }
 
     /// SF Symbol shown in the menu bar; `nil` shows the Pulsar pulse mark.
     var symbol: String? {
         switch self {
-        case .temperature, .icon: nil
+        case .temperature: nil
         case .cpu: "cpu"
         case .memory: "memorychip"
         }
     }
 
-    func value(in snapshot: MonitorSnapshot?) -> String? {
+    func value(in snapshot: MonitorSnapshot?, unit: TemperatureUnit) -> String {
         switch self {
         case .temperature:
-            MonitorFormat.compactTemperature(snapshot?.temperature?.celsius)
+            MonitorFormat.compactTemperature(snapshot?.temperature?.celsius, unit: unit)
         case .cpu:
             MonitorFormat.percent(snapshot?.system.cpuUsage, precision: 1)
         case .memory:
             MonitorFormat.percent(snapshot?.system.memoryUsage, precision: 1)
-        case .icon:
-            nil
+        }
+    }
+}
+
+/// Sensors report Celsius; the unit only changes how readings are shown.
+enum TemperatureUnit: String, CaseIterable, Identifiable {
+    case celsius, fahrenheit, kelvin
+
+    var id: Self { self }
+
+    static var regionDefault: Self {
+        Locale.current.measurementSystem == .us ? .fahrenheit : .celsius
+    }
+
+    var title: String {
+        switch self {
+        case .celsius: "Celsius (°C)"
+        case .fahrenheit: "Fahrenheit (°F)"
+        case .kelvin: "Kelvin (K)"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .celsius: "°C"
+        case .fahrenheit: "°F"
+        case .kelvin: "K"
+        }
+    }
+
+    /// Menu bar suffix: the degree sign alone, since Kelvin has no degrees.
+    var compactSymbol: String { self == .kelvin ? "K" : "°" }
+
+    func convert(_ celsius: Double) -> Double {
+        switch self {
+        case .celsius: celsius
+        case .fahrenheit: celsius * 9 / 5 + 32
+        case .kelvin: celsius + 273.15
         }
     }
 }
@@ -109,11 +144,20 @@ final class MonitorModel: ObservableObject {
     @Published var menuDisplay: MenuDisplay {
         didSet { defaults.set(menuDisplay.rawValue, forKey: Self.menuDisplayKey) }
     }
+    /// When off, the menu bar shows only the Pulsar icon and readings wait for a click.
+    @Published var showsMenuValue: Bool {
+        didSet { defaults.set(showsMenuValue, forKey: Self.showsMenuValueKey) }
+    }
+    @Published var temperatureUnit: TemperatureUnit {
+        didSet { defaults.set(temperatureUnit.rawValue, forKey: Self.temperatureUnitKey) }
+    }
 
     let deviceName: String
     let chipName: String
 
     private static let menuDisplayKey = "menuDisplay"
+    private static let showsMenuValueKey = "showsMenuValue"
+    private static let temperatureUnitKey = "temperatureUnit"
     private let defaults: UserDefaults
     private let sampler = MonitorSampler()
     private var timerTask: Task<Void, Never>?
@@ -122,8 +166,12 @@ final class MonitorModel: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        menuDisplay = defaults.string(forKey: Self.menuDisplayKey)
-            .flatMap(MenuDisplay.init(rawValue:)) ?? .temperature
+        let savedDisplay = defaults.string(forKey: Self.menuDisplayKey)
+        menuDisplay = savedDisplay.flatMap(MenuDisplay.init(rawValue:)) ?? .temperature
+        // Earlier versions had an "icon" display mode instead of the toggle.
+        showsMenuValue = defaults.object(forKey: Self.showsMenuValueKey) as? Bool ?? (savedDisplay != "icon")
+        temperatureUnit = defaults.string(forKey: Self.temperatureUnitKey)
+            .flatMap(TemperatureUnit.init(rawValue:)) ?? .regionDefault
 
         let model = Self.systemString("hw.model")
         deviceName = Self.deviceName(for: model)
@@ -204,15 +252,15 @@ enum MonitorFormat {
         value.formatted(.number.precision(.fractionLength(precision)).locale(locale))
     }
 
-    static func temperature(_ value: Double?) -> String {
-        guard let value else { return unavailable }
-        return "\(decimal(value)) °C"
+    static func temperature(_ celsius: Double?, unit: TemperatureUnit) -> String {
+        guard let celsius else { return unavailable }
+        return "\(decimal(unit.convert(celsius))) \(unit.symbol)"
     }
 
     /// Menu bar form without the unit letter, to keep the status item narrow.
-    static func compactTemperature(_ value: Double?) -> String {
-        guard let value else { return unavailable }
-        return "\(decimal(value))°"
+    static func compactTemperature(_ celsius: Double?, unit: TemperatureUnit) -> String {
+        guard let celsius else { return unavailable }
+        return decimal(unit.convert(celsius)) + unit.compactSymbol
     }
 
     static func percent(_ fraction: Double?, precision: Int = 0) -> String {
