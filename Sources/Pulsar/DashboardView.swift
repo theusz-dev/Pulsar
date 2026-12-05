@@ -63,7 +63,7 @@ struct DashboardView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Temper")
+                Text("Pulsar")
                     .font(.system(size: 24, weight: .semibold))
                     .tracking(-0.8)
                     .foregroundStyle(DashboardColor.ink)

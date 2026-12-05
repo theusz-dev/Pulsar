@@ -5,15 +5,15 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>pt_BR</string>
     <key>CFBundleDisplayName</key>
-    <string>Temper</string>
+    <string>Pulsar</string>
     <key>CFBundleExecutable</key>
-    <string>Temper</string>
+    <string>Pulsar</string>
     <key>CFBundleIconFile</key>
-    <string>Temper</string>
+    <string>Pulsar</string>
     <key>CFBundleIdentifier</key>
     <string>app.temper.mac</string>
     <key>CFBundleName</key>
-    <string>Temper</string>
+    <string>Pulsar</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

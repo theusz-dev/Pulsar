@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "Temper",
+    name: "Pulsar",
     platforms: [.macOS(.v14)],
-    targets: [.executableTarget(name: "Temper")]
+    targets: [.executableTarget(name: "Pulsar")]
 )

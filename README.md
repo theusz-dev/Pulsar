@@ -1,15 +1,15 @@
-# Temper
+# Pulsar
 
-Temper é um monitor para macOS que mostra a temperatura da CPU direto na barra de menus. Criei o app porque queria acompanhar o calor do meu MacBook Air M5, que não tem ventoinha, enquanto trabalhava.
+Pulsar é um monitor para macOS que mostra a temperatura da CPU direto na barra de menus. Criei o app porque queria acompanhar o calor do meu MacBook Air M5, que não tem ventoinha, enquanto trabalhava.
 
-[Conheça o Temper](https://theusz-dev.github.io/temper/)
+[Conheça o Pulsar](https://theusz-dev.github.io/pulsar/)
 
 ## Baixar e usar
 
 Requer um Mac com **Apple Silicon e macOS 14 ou posterior**. Testado em um MacBook Air M5.
 
-1. Baixe `Temper-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/temper/releases/latest).
-2. Extraia o ZIP, mova `Temper.app` para **Aplicativos** e abra o app.
+1. Baixe `Pulsar-macOS-arm64.zip` na [release mais recente](https://github.com/theusz-dev/pulsar/releases/latest).
+2. Extraia o ZIP, mova `Pulsar.app` para **Aplicativos** e abra o app.
 3. Clique no termômetro na barra de menus para ver temperatura, CPU, RAM, SSD e bateria. Use **Abrir painel** para consultar os gráficos e os detalhes.
 
 A distribuição é assinada localmente, sem notarização da Apple. Se o macOS bloquear a primeira abertura, consulte as [orientações da Apple para abrir apps baixados](https://support.apple.com/pt-br/102445).
@@ -26,5 +26,5 @@ Com Swift 6 e o SDK do macOS disponíveis, execute na raiz do projeto.
 
 ```sh
 ./scripts/build-app.sh
-open dist/Temper.app
+open dist/Pulsar.app
 ```

@@ -3,11 +3,11 @@ import Combine
 import SwiftUI
 
 @main
-struct TemperApp {
+struct PulsarApp {
     @MainActor
     static func main() {
         let application = NSApplication.shared
-        let delegate = TemperDelegate()
+        let delegate = PulsarDelegate()
         application.setActivationPolicy(.accessory)
         application.delegate = delegate
         withExtendedLifetime(delegate) { application.run() }
@@ -15,7 +15,7 @@ struct TemperApp {
 }
 
 @MainActor
-private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let monitor = MonitorModel()
     private let popover = NSPopover()
     private var externalClickMonitor: Any?
@@ -121,10 +121,10 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         )
         let temperature = display == .temperature ? snapshot?.temperature : nil
         let title = temperature?.title ?? display.title
-        button.setAccessibilityLabel(value.map { "Temper, \(title), \($0)" } ?? "Temper")
+        button.setAccessibilityLabel(value.map { "Pulsar, \(title), \($0)" } ?? "Pulsar")
         button.toolTip = value.map {
-            "Temper · \(title): \($0)" + (temperature.map { "\n\($0.summary)" } ?? "")
-        } ?? "Temper"
+            "Pulsar · \(title): \($0)" + (temperature.map { "\n\($0.summary)" } ?? "")
+        } ?? "Pulsar"
     }
 
     @objc private func showDashboard() {
@@ -143,7 +143,7 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
             backing: .buffered,
             defer: false
         )
-        window.title = "Temper"
+        window.title = "Pulsar"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -163,7 +163,7 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
     private func installMainMenu() {
         let main = NSMenu()
         let app = NSMenuItem()
-        let appMenu = NSMenu(title: "Temper")
+        let appMenu = NSMenu(title: "Pulsar")
         let open = NSMenuItem(title: "Abrir painel", action: #selector(showDashboard), keyEquivalent: "1")
         open.target = self
         appMenu.addItem(open)
@@ -172,7 +172,7 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         appMenu.addItem(summary)
         appMenu.addItem(withTitle: "Fechar painel", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Encerrar Temper", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Encerrar Pulsar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         app.submenu = appMenu
         main.addItem(app)
         NSApp.mainMenu = main

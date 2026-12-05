@@ -34,9 +34,9 @@ struct MenuPanelView: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            TemperMark(size: 34)
+            PulsarMark(size: 34)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Temper")
+                Text("Pulsar")
                     .font(.system(size: 15, weight: .semibold))
                 Text(monitor.deviceName + " · " + monitor.chipName)
                     .font(.system(size: 11))
@@ -188,7 +188,7 @@ struct MenuPanelView: View {
                 }
                 .pickerStyle(.inline)
                 Divider()
-                Button("Encerrar Temper", action: quit)
+                Button("Encerrar Pulsar", action: quit)
                     .keyboardShortcut("q", modifiers: .command)
             } label: {
                 Image(systemName: "gearshape")
@@ -198,8 +198,8 @@ struct MenuPanelView: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .accessibilityLabel("Ajustes do Temper")
-            .help("Ajustes do Temper")
+            .accessibilityLabel("Ajustes do Pulsar")
+            .help("Ajustes do Pulsar")
         }
     }
 
@@ -214,7 +214,7 @@ struct MenuPanelView: View {
     }
 }
 
-struct TemperMark: View {
+struct PulsarMark: View {
     let size: CGFloat
 
     var body: some View {
