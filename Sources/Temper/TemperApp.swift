@@ -15,9 +15,11 @@ struct TemperApp {
 }
 
 @MainActor
-private final class TemperDelegate: NSObject, NSApplicationDelegate {
+private final class TemperDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let monitor = MonitorModel()
     private let popover = NSPopover()
+    private var externalClickMonitor: Any?
+    private var localClickMonitor: Any?
     private var statusItem: NSStatusItem?
     private var statusUpdates: AnyCancellable?
     private var dashboard: NSWindow?
@@ -39,6 +41,7 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate {
         let hosting = NSHostingController(rootView: content)
         hosting.view.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = hosting
+        popover.delegate = self
         popover.behavior = .transient
         popover.contentSize = hosting.view.fittingSize
 
@@ -65,6 +68,39 @@ private final class TemperDelegate: NSObject, NSApplicationDelegate {
         monitor.refresh()
         popover.contentSize = content.fittingSize
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+
+        // A menu bar app can show its popover while another app stays active.
+        externalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            self?.popover.close()
+        }
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            self?.dismissPopoverForLocalClick(event)
+            return event
+        }
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        if let monitor = externalClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            externalClickMonitor = nil
+        }
+        if let monitor = localClickMonitor {
+            NSEvent.removeMonitor(monitor)
+            localClickMonitor = nil
+        }
+    }
+
+    private func dismissPopoverForLocalClick(_ event: NSEvent) {
+        guard let popoverWindow = popover.contentViewController?.view.window else { return }
+        if let window = event.window,
+           window === popoverWindow || window.parent === popoverWindow || window === statusItem?.button?.window {
+            return
+        }
+        popover.close()
     }
 
     private func updateStatus(snapshot: MonitorSnapshot?, display: MenuDisplay) {
