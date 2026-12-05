@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Temperatura da CPU, uso de memória e outras leituras do Mac, direto na barra de menus.">
-  <meta name="theme-color" content="#141113">
+  <meta name="theme-color" content="#f4f5f0">
   <title>Pulsar | Monitor para macOS</title>
   <link rel="icon" href="assets/pulsar.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
@@ -18,6 +18,7 @@
         Pulsar
       </a>
       <nav aria-label="Navegação principal">
+        <a href="#temas">Temas</a>
         <a href="#instalar">Como instalar</a>
         <a href="https://github.com/theusz-dev/pulsar">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
@@ -36,15 +37,54 @@
                 <span class="traffic"><i></i><i></i><i></i></span>
                 <span>Pulsar</span>
               </div>
-              <img src="assets/dashboard.webp" width="1920" height="1248" alt="Painel do Pulsar com temperatura atual, histórico, uso de CPU por núcleo, RAM, SSD, bateria e rede.">
+              <img src="assets/painel-lima.webp" width="1920" height="1248" alt="Painel do Pulsar no tema Lima com temperatura atual, histórico, uso de CPU por núcleo, RAM, SSD, bateria e rede.">
             </div>
             <div class="menu-preview">
-              <div class="menu-bar" aria-hidden="true"><span>42,8 °C</span><span>09:02</span></div>
-              <img src="assets/popover.webp" width="712" height="748" alt="Menu do Pulsar com temperatura, CPU, RAM, SSD e bateria, além da opção Abrir painel.">
+              <div class="menu-bar" aria-hidden="true"><span>37,6 °C</span><span>10:33</span></div>
+              <img src="assets/tema-lima.webp" width="712" height="698" alt="Resumo do Pulsar no tema Lima com temperatura, CPU, RAM, SSD e bateria, além do botão Abrir painel.">
             </div>
           </div>
-          <figcaption>O painel e o resumo da barra de menus, com leituras de exemplo.</figcaption>
+          <figcaption>O painel e o resumo da barra de menus no tema Lima, com leituras de um MacBook Air M5.</figcaption>
         </figure>
+      </section>
+
+      <section class="wrap themes" id="temas" aria-labelledby="temas-titulo">
+        <div class="section-head">
+          <h2 id="temas-titulo">Seis temas, do vidro ao terminal</h2>
+          <p>Troque no botão de ajustes do resumo. Lima, Líquido e Névoa acompanham o modo claro ou escuro do macOS.</p>
+        </div>
+        <ul class="theme-grid">
+          <li>
+            <img src="assets/tema-lima.webp" width="712" height="698" loading="lazy" alt="Resumo do Pulsar no tema Lima: vidro claro com dados em verde-limão.">
+            <h3>Lima <span class="tag">Padrão</span></h3>
+            <p>Vidro neutro com verde-limão nos dados.</p>
+          </li>
+          <li>
+            <img src="assets/tema-liquido.webp" width="712" height="746" loading="lazy" alt="Resumo do Pulsar no tema Líquido: vidro transparente em preto e branco.">
+            <h3>Líquido</h3>
+            <p>O vidro do macOS, só em preto e branco.</p>
+          </li>
+          <li>
+            <img src="assets/tema-nevoa.webp" width="712" height="698" loading="lazy" alt="Resumo do Pulsar no tema Névoa escuro: vidro grafite sem cor de destaque.">
+            <h3>Névoa</h3>
+            <p>Vidro e grafite, sem nenhuma cor.</p>
+          </li>
+          <li>
+            <img src="assets/tema-vacuo.webp" width="712" height="714" loading="lazy" alt="Resumo do Pulsar no tema Vácuo: fundo preto com estrelas e números finos.">
+            <h3>Vácuo</h3>
+            <p>Preto absoluto, estrelas e números finos.</p>
+          </li>
+          <li>
+            <img src="assets/tema-netrunner.webp" width="712" height="758" loading="lazy" alt="Resumo do Pulsar no tema Netrunner: interface coral e ciano com colchetes nos cantos.">
+            <h3>Netrunner</h3>
+            <p>HUD cyberpunk em coral e ciano.</p>
+          </li>
+          <li>
+            <img src="assets/tema-chuva.webp" width="712" height="750" loading="lazy" alt="Resumo do Pulsar no tema Chuva digital: texto verde de terminal sobre colunas de caracteres.">
+            <h3>Chuva digital</h3>
+            <p>Terminal verde com chuva de caracteres.</p>
+          </li>
+        </ul>
       </section>
 
       <section class="wrap overview" aria-labelledby="origem">
