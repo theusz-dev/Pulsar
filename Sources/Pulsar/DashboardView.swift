@@ -8,6 +8,7 @@ struct DashboardView: View {
     @ObservedObject var monitor: MonitorModel
     @State private var series: HistorySeries = .temperature
     @State private var historyRange: HistoryRange = .fiveMinutes
+    @State private var settingsHovered = false
 
     var body: some View {
         ScrollView {
@@ -59,10 +60,13 @@ struct DashboardView: View {
                 .stroke(palette.heat, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
                 .frame(width: 24, height: 24)
                 .frame(width: 42, height: 42)
-                .background(palette.heat.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(palette.heat.opacity(0.19))
+                .background {
+                    if theme.isNative {
+                        theme.rounded(12).themedSurface(theme)
+                    } else {
+                        RoundedRectangle(cornerRadius: 12).fill(palette.heat.opacity(0.10))
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(palette.heat.opacity(0.19)) }
+                    }
                 }
                 .accessibilityHidden(true)
 
@@ -102,15 +106,26 @@ struct DashboardView: View {
         Menu {
             ReadingSettings(monitor: monitor)
         } label: {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(palette.ink)
-                .frame(width: 32, height: 28)
-                .background(palette.well, in: RoundedRectangle(cornerRadius: min(7, theme.radius)))
-                .overlay {
-                    RoundedRectangle(cornerRadius: min(7, theme.radius)).strokeBorder(palette.line)
-                }
-                .contentShape(Rectangle())
+            if theme.isNative {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.ink)
+                    .frame(width: 30, height: 30)
+                    .background { ThemedButtonBackground(theme: theme, primary: false, pressed: false, hovered: settingsHovered) }
+                    .contentShape(Circle())
+                    .onHover { settingsHovered = $0 }
+                    .animation(.easeOut(duration: 0.15), value: settingsHovered)
+            } else {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.ink)
+                    .frame(width: 32, height: 28)
+                    .background(palette.well, in: RoundedRectangle(cornerRadius: min(7, theme.radius)))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: min(7, theme.radius)).strokeBorder(palette.line)
+                    }
+                    .contentShape(Rectangle())
+            }
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -179,7 +194,11 @@ private struct DashboardPalette {
     var blue: Color { theme.diskColor }
     var network: Color { theme.networkColor }
     var red: Color { theme.critical }
-    var selection: Color { theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07) }
+    /// Native themes raise the selected segment the way a macOS segmented control does.
+    var selection: Color {
+        if theme.isNative { return theme.isDark ? Color.white.opacity(0.14) : .white }
+        return theme.isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.07)
+    }
     var well: Color { theme.isDark ? Color.white.opacity(0.033) : Color.black.opacity(0.035) }
 
     func color(for state: ProcessInfo.ThermalState?) -> Color { theme.thermal(state) }
@@ -193,17 +212,19 @@ private struct DashboardCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: theme.radius == 0 ? 0 : 16)
+        let shape = theme.rounded(theme.radius == 0 ? 0 : 16)
+        // Native themes draw their own lit border and leave cards untinted.
+        let ownsBorder = theme.surfaceStyle == .glass || theme.isNative
         content
             .background {
-                if theme.surfaceStyle == .glass {
+                if ownsBorder {
                     shape.themedSurface(theme)
                 } else {
                     shape.fill(palette.card)
                 }
             }
             .overlay {
-                if let tint, theme.surfaceStyle != .glass {
+                if let tint, !ownsBorder {
                     shape
                         .fill(
                             LinearGradient(
@@ -216,7 +237,7 @@ private struct DashboardCard<Content: View>: View {
                 }
             }
             .overlay {
-                if theme.surfaceStyle != .glass {
+                if !ownsBorder {
                     shape
                         .strokeBorder(theme.surfaceBorder)
                         .allowsHitTesting(false)
@@ -247,7 +268,7 @@ private struct DashboardHeading: View {
         } icon: {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(tint)
+                .foregroundStyle(theme.isNative ? palette.secondary : tint)
                 .frame(width: 17)
                 .accessibilityHidden(true)
         }
@@ -256,6 +277,7 @@ private struct DashboardHeading: View {
 
 private struct TemperatureCard: View {
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var palette: DashboardPalette { DashboardPalette(theme: theme) }
 
     let reading: TemperatureReading?
@@ -284,9 +306,10 @@ private struct TemperatureCard: View {
                     if reading != nil {
                         Text(unit.symbol)
                             .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(palette.heat)
+                            .foregroundStyle(theme.isNative ? palette.secondary : palette.heat)
                     }
                 }
+                .animation(theme.isNative && !reduceMotion ? .smooth(duration: 0.5) : nil, value: reading?.celsius)
                 .foregroundStyle(theme.valueColor)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(MonitorFormat.temperature(reading?.celsius, unit: unit))
@@ -528,16 +551,28 @@ private struct HistoryCard: View {
                         .foregroundStyle(option == range ? palette.ink : palette.secondary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(option == range ? palette.selection : .clear, in: RoundedRectangle(cornerRadius: 4))
+                        .background {
+                            if option == range {
+                                segmentShape(4)
+                                    .fill(palette.selection)
+                                    .shadow(color: theme.isNative && !theme.isDark ? .black.opacity(0.1) : .clear, radius: 1, y: 0.5)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(option == range ? .isSelected : [])
             }
         }
         .padding(2)
-        .background(palette.well, in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.well, in: segmentShape(6))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Janela de tempo")
+        .animation(theme.isNative ? .snappy(duration: 0.25) : nil, value: range)
+    }
+
+    /// Native themes use capsules, like the segmented controls of macOS.
+    private func segmentShape(_ radius: CGFloat) -> AnyShape {
+        theme.isNative ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: radius))
     }
 
     private var seriesPicker: some View {
@@ -634,7 +669,8 @@ private struct HistoryPlot: View {
                         path.move(to: CGPoint(x: 0, y: y))
                         path.addLine(to: CGPoint(x: width, y: y))
                     }
-                    context.stroke(line, with: .color(palette.line), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                    let grid = theme.isNative ? StrokeStyle(lineWidth: theme.borderWidth) : StrokeStyle(lineWidth: 1, dash: [2, 3])
+                    context.stroke(line, with: .color(palette.line), style: grid)
                     context.draw(
                         Text(series.tick(for: value, unit: unit))
                             .font(.system(size: 9, design: .monospaced))
@@ -797,7 +833,7 @@ private struct CoreCell: View {
         }
         .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.well, in: RoundedRectangle(cornerRadius: min(6, theme.radius)))
+        .background(palette.well, in: theme.rounded(min(theme.isNative ? 8 : 6, theme.radius)))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Núcleo \(index)")
         .accessibilityValue(MonitorFormat.percent(fraction))

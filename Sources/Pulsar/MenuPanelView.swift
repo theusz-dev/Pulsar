@@ -9,6 +9,8 @@ struct MenuPanelView: View {
     let quit: () -> Void
 
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var settingsHovered = false
 
     private var system: SystemReading? { monitor.snapshot?.system }
     private var thermalState: ProcessInfo.ThermalState? { system?.thermalState }
@@ -68,7 +70,9 @@ struct MenuPanelView: View {
         .padding(.vertical, 5)
         .foregroundStyle(theme.decoration == .hud ? theme.accent : tint)
         .background {
-            if theme.decoration != .hud {
+            if theme.isNative {
+                Capsule().themedSurface(theme)
+            } else if theme.decoration != .hud {
                 pillShape.fill(theme.surfaceStyle == .plain ? tint.opacity(0.1) : .clear)
                     .overlay(pillShape.stroke(theme.surfaceStyle == .plain ? .clear : tint.opacity(0.7), lineWidth: 1))
             }
@@ -99,12 +103,14 @@ struct MenuPanelView: View {
                         .monospacedDigit()
                         .foregroundStyle(theme.valueColor)
                         .shadow(color: theme.glow ?? .clear, radius: theme.glow == nil ? 0 : 8)
+                        .contentTransition(.numericText())
                     if reading != nil {
                         Text(unit.symbol)
                             .font(theme.font(17, .medium))
-                            .foregroundStyle(theme.accent)
+                            .foregroundStyle(theme.isNative ? theme.secondary : theme.accent)
                     }
                 }
+                .animation(theme.isNative && !reduceMotion ? .smooth(duration: 0.5) : nil, value: reading?.celsius)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(MonitorFormat.temperature(reading?.celsius, unit: unit))
                 .lineLimit(1)
@@ -130,7 +136,7 @@ struct MenuPanelView: View {
         }
         .padding(card ? 14 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { RoundedRectangle(cornerRadius: theme.radius).themedSurface(theme) }
+        .background { theme.rounded(theme.radius).themedSurface(theme) }
     }
 
     @ViewBuilder
@@ -155,6 +161,20 @@ struct MenuPanelView: View {
             .padding(.vertical, 12)
             .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
             .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+        } else if theme.isNative {
+            // One surface split by hairlines, like a grouped list in System Settings.
+            HStack(spacing: 0) {
+                ForEach(Array(values.enumerated()), id: \.offset) { index, item in
+                    if index > 0 {
+                        Rectangle().fill(theme.line).frame(width: theme.borderWidth)
+                    }
+                    metric(title: item.0, value: item.2)
+                        .padding(.horizontal, 12)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 12)
+            .background { theme.rounded(theme.radius).themedSurface(theme) }
         } else {
             HStack(spacing: 8) {
                 ForEach(values, id: \.0) { item in
@@ -258,8 +278,10 @@ struct MenuPanelView: View {
                 }
                 .foregroundStyle(theme.buttonBorder == .clear ? theme.text : theme.buttonText)
                 .frame(height: 32)
-                .background { ThemedButtonBackground(theme: theme, primary: false, pressed: false) }
+                .background { ThemedButtonBackground(theme: theme, primary: false, pressed: false, hovered: settingsHovered) }
                 .contentShape(Rectangle())
+                .onHover { settingsHovered = $0 && theme.isNative }
+                .animation(.easeOut(duration: 0.15), value: settingsHovered)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -318,12 +340,12 @@ struct PulsarMark: View {
                 .frame(width: size, height: size)
                 .overlay(Rectangle().stroke(theme.surfaceBorder, lineWidth: 1))
                 .accessibilityHidden(true)
-        case .none:
+        case .none, .ambient:
             PulseShape()
                 .stroke(theme.accent, style: StrokeStyle(lineWidth: size * 0.065, lineCap: .round, lineJoin: .round))
                 .frame(width: size * 0.56, height: size * 0.56)
                 .frame(width: size, height: size)
-                .background { RoundedRectangle(cornerRadius: size * 0.3).themedSurface(theme) }
+                .background { theme.rounded(size * 0.3).themedSurface(theme) }
                 .background {
                     if theme.surfaceStyle == .plain {
                         RoundedRectangle(cornerRadius: size * 0.3).fill(theme.accent.opacity(0.1))
@@ -354,6 +376,7 @@ struct ThemedMeter: View {
     let fraction: Double?
     var tint: Color? = nil
     @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let fill = tint ?? theme.meterFill
@@ -391,6 +414,8 @@ struct ThemedMeter: View {
             }
         }
         .frame(height: theme.meter == .hairline ? 3 : theme.meter == .capsule ? 4 : 6)
+        // Native themes let the bar glide to each new reading instead of jumping.
+        .animation(theme.isNative && !reduceMotion ? .smooth(duration: 0.6) : nil, value: amount)
     }
 }
 
@@ -399,9 +424,27 @@ struct ThemedButtonStyle: ButtonStyle {
     var primary = true
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(primary ? theme.buttonText : theme.text)
-            .background { ThemedButtonBackground(theme: theme, primary: primary, pressed: configuration.isPressed) }
+        ThemedButton(configuration: configuration, theme: theme, primary: primary)
+    }
+
+    /// Native themes light the button on hover and press it in a little, as in the Meridian.
+    private struct ThemedButton: View {
+        let configuration: Configuration
+        let theme: Theme
+        let primary: Bool
+        @State private var hovered = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            let pressed = configuration.isPressed
+            configuration.label
+                .foregroundStyle(primary ? theme.buttonText : theme.text)
+                .background { ThemedButtonBackground(theme: theme, primary: primary, pressed: pressed, hovered: hovered) }
+                .scaleEffect(theme.isNative && pressed && !reduceMotion ? 0.97 : 1)
+                .animation(.easeOut(duration: 0.12), value: pressed)
+                .animation(.easeOut(duration: 0.15), value: hovered)
+                .onHover { hovered = $0 && theme.isNative }
+        }
     }
 }
 
@@ -409,21 +452,24 @@ struct ThemedButtonBackground: View {
     let theme: Theme
     let primary: Bool
     let pressed: Bool
+    var hovered = false
 
     var body: some View {
-        let shape = AnyShape(theme.buttonRadius.map { RoundedRectangle(cornerRadius: $0) } ?? RoundedRectangle(cornerRadius: 99))
+        let shape = theme.buttonRadius.map { AnyShape(theme.rounded($0)) } ?? AnyShape(Capsule())
         let border = theme.buttonBorder == .clear ? Color.clear : primary ? theme.buttonBorder : theme.buttonBorder.opacity(0.55)
         ZStack {
             if primary {
+                // A light overlay vanishes on an ice-white button, so hover brightens the fill itself.
                 shape.fill(theme.buttonFill)
-            } else if theme.surfaceStyle == .glass {
+                    .brightness(hovered ? (theme.isDark ? 0.05 : 0.14) : 0)
+            } else if theme.surfaceStyle == .glass || theme.isNative {
                 shape.themedSurface(theme)
             } else if theme.buttonBorder == .clear {
                 shape.fill(theme.surface == .clear ? theme.line : theme.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.06))
             } else {
                 shape.fill(theme.buttonFill == .clear ? .clear : theme.background)
             }
-            shape.fill(Color.primary.opacity(pressed ? 0.12 : 0))
+            shape.fill(Color.primary.opacity(pressed ? 0.12 : hovered && !primary ? 0.06 : 0))
             shape.stroke(border, lineWidth: 1)
         }
     }

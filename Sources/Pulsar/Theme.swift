@@ -2,12 +2,13 @@ import AppKit
 import SwiftUI
 
 enum ThemeID: String, CaseIterable, Identifiable {
-    case lima, liquido, nevoa, vacuo, netrunner, chuva
+    case lima, gelo, liquido, nevoa, vacuo, netrunner, chuva
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .gelo: "Gelo"
         case .liquido: "Líquido"
         case .nevoa: "Névoa"
         case .lima: "Lima"
@@ -20,7 +21,7 @@ enum ThemeID: String, CaseIterable, Identifiable {
     /// Themes that have a light and a dark version and follow the chosen appearance.
     var isAdaptive: Bool {
         switch self {
-        case .liquido, .nevoa, .lima: true
+        case .gelo, .liquido, .nevoa, .lima: true
         case .vacuo, .netrunner, .chuva: false
         }
     }
@@ -72,11 +73,16 @@ final class ThemeStore: ObservableObject {
 
 struct Theme {
     enum Backdrop { case solid, glass }
-    enum Decoration { case none, stars, rain, hud }
+    /// `ambient` darkens the window edges and lights the top, around the content.
+    enum Decoration { case none, ambient, stars, rain, hud }
     enum Surface { case filled, glass, outlined, plain }
     enum Meter { case capsule, hairline, segmented, bracket }
     enum Typeface { case standard, condensed, mono }
     enum LabelCase { case sentence, upper, lower }
+    /// How shapes, borders and controls are finished. `native` follows macOS:
+    /// squircle corners, hairline borders lit from above, metrics grouped on one
+    /// surface, color kept for alerts, and controls that answer the pointer.
+    enum Finish { case standard, native }
 
     let id: ThemeID
     let isDark: Bool
@@ -93,6 +99,8 @@ struct Theme {
     let line: Color
     let surface: Color
     let surfaceBorder: Color
+    /// Top edge of surface borders. The border fades from it down to `surfaceBorder`.
+    var borderHighlight: Color? = nil
     let meterFill: Color
     let meterTrack: Color
     var cpu: Color? = nil
@@ -119,6 +127,16 @@ struct Theme {
     var labelPrefix = ""
     var labelTracking: CGFloat = 0
     var bracketButtons = false
+    var finish: Finish = .standard
+
+    var isNative: Bool { finish == .native }
+    var corners: RoundedCornerStyle { isNative ? .continuous : .circular }
+    var borderWidth: CGFloat { isNative ? 0.5 : 1 }
+
+    var borderStyle: AnyShapeStyle {
+        guard let borderHighlight else { return AnyShapeStyle(surfaceBorder) }
+        return AnyShapeStyle(LinearGradient(colors: [borderHighlight, surfaceBorder], startPoint: .top, endPoint: .bottom))
+    }
 
     var valueColor: Color { value ?? text }
     var cpuColor: Color { cpu ?? meterFill }
@@ -126,6 +144,11 @@ struct Theme {
     var diskColor: Color { disk ?? meterFill }
     var networkColor: Color { network ?? accent }
     var colorScheme: ColorScheme { isDark ? .dark : .light }
+
+    /// A rounded rectangle with the theme's corner curvature.
+    func rounded(_ radius: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: radius, style: corners)
+    }
 
     func font(_ size: CGFloat, _ weight: Font.Weight = .regular, face: Typeface? = nil) -> Font {
         switch face ?? typeface {
@@ -166,6 +189,7 @@ extension Theme {
     static func resolve(_ id: ThemeID, scheme: ColorScheme) -> Theme {
         let dark = scheme == .dark
         switch id {
+        case .gelo: return dark ? geloDark : geloLight
         case .liquido: return dark ? liquidoDark : liquidoLight
         case .nevoa: return dark ? nevoaDark : nevoaLight
         case .lima: return dark ? limaDark : limaLight
@@ -186,6 +210,32 @@ extension Theme {
     }
 
     private static let red = hex(0xFF453A)
+
+    // MARK: Nativo
+
+    /// Follows the Meridian: graphite glass over a muted desktop, ice white for what
+    /// matters, cool grays for the rest, and color only when something needs attention.
+    static let geloDark = Theme(
+        id: .gelo, isDark: true, backdrop: .glass, decoration: .ambient,
+        background: hex(0x101215, 0.52), text: hex(0xF0F3F6), secondary: hex(0xB5BEC7, 0.82),
+        accent: hex(0xF0F3F6), line: hex(0xFFFFFF, 0.10),
+        surface: hex(0xFFFFFF, 0.06), surfaceBorder: hex(0xFFFFFF, 0.07), borderHighlight: hex(0xFFFFFF, 0.22),
+        meterFill: hex(0xF0F3F6), meterTrack: hex(0xFFFFFF, 0.16),
+        normal: hex(0xF0F3F6), warning: hex(0xFFB340), critical: hex(0xFF6961),
+        buttonFill: hex(0xF0F3F6), buttonText: hex(0x101215),
+        surfaceStyle: .filled, radius: 14, buttonRadius: nil, displayWeight: .light, finish: .native
+    )
+
+    static let geloLight = Theme(
+        id: .gelo, isDark: false, backdrop: .glass, decoration: .ambient,
+        background: hex(0xF0F3F6, 0.6), text: hex(0x101215), secondary: hex(0x56606A),
+        accent: hex(0x101215), line: hex(0x000000, 0.08),
+        surface: hex(0xFFFFFF, 0.55), surfaceBorder: hex(0x000000, 0.07), borderHighlight: hex(0xFFFFFF, 0.9),
+        meterFill: hex(0x1C2026), meterTrack: hex(0x000000, 0.09),
+        normal: hex(0x384049), warning: hex(0xB25000), critical: hex(0xD70015),
+        buttonFill: hex(0x101215), buttonText: hex(0xF0F3F6),
+        surfaceStyle: .filled, radius: 14, buttonRadius: nil, displayWeight: .light, finish: .native
+    )
 
     // MARK: Minimalistas
 
@@ -335,7 +385,7 @@ extension Shape {
         case .glass:
             GlassShape(shape: self, theme: theme)
         case .filled, .outlined:
-            fill(theme.surface).overlay(stroke(theme.surfaceBorder, lineWidth: 1))
+            fill(theme.surface).overlay(stroke(theme.borderStyle, lineWidth: theme.borderWidth))
         case .plain:
             Color.clear
         }
@@ -375,6 +425,9 @@ struct ThemeBackdrop: View {
             }
             switch theme.decoration {
             case .none: EmptyView()
+            case .ambient:
+                // Only windows get it: on a popover this small it reads as a smudge.
+                if behindWindow { AmbientLight(isDark: theme.isDark) }
             case .stars: StarField()
             case .rain: DigitalRain(color: theme.text)
             case .hud: Scanlines(color: theme.text)
@@ -417,6 +470,32 @@ struct HUDCorners: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Edges a little darker and a faint light at the top, so the cards seem to float
+/// in a room instead of on a flat sheet.
+private struct AmbientLight: View {
+    let isDark: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            ZStack {
+                RadialGradient(
+                    colors: [.white.opacity(isDark ? 0.07 : 0.35), .clear],
+                    center: .top,
+                    startRadius: 0,
+                    endRadius: max(size.width * 0.55, 1)
+                )
+                RadialGradient(
+                    colors: [.clear, .black.opacity(isDark ? 0.3 : 0.06)],
+                    center: .center,
+                    startRadius: min(size.width, size.height) * 0.3,
+                    endRadius: max(size.width, size.height) * 0.8
+                )
+            }
+        }
     }
 }
 
