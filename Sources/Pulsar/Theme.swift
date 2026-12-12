@@ -2,13 +2,12 @@ import AppKit
 import SwiftUI
 
 enum ThemeID: String, CaseIterable, Identifiable {
-    case lima, gelo, liquido, nevoa, vacuo, netrunner, chuva
+    case lima, liquido, nevoa, vacuo, netrunner, chuva
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .gelo: "Gelo"
         case .liquido: "Líquido"
         case .nevoa: "Névoa"
         case .lima: "Lima"
@@ -21,7 +20,7 @@ enum ThemeID: String, CaseIterable, Identifiable {
     /// Themes that have a light and a dark version and follow the chosen appearance.
     var isAdaptive: Bool {
         switch self {
-        case .gelo, .liquido, .nevoa, .lima: true
+        case .liquido, .nevoa, .lima: true
         case .vacuo, .netrunner, .chuva: false
         }
     }
@@ -189,7 +188,6 @@ extension Theme {
     static func resolve(_ id: ThemeID, scheme: ColorScheme) -> Theme {
         let dark = scheme == .dark
         switch id {
-        case .gelo: return dark ? geloDark : geloLight
         case .liquido: return dark ? liquidoDark : liquidoLight
         case .nevoa: return dark ? nevoaDark : nevoaLight
         case .lima: return dark ? limaDark : limaLight
@@ -211,34 +209,9 @@ extension Theme {
 
     private static let red = hex(0xFF453A)
 
-    // MARK: Nativo
-
-    /// Follows the Meridian: graphite glass over a muted desktop, ice white for what
-    /// matters, cool grays for the rest, and color only when something needs attention.
-    static let geloDark = Theme(
-        id: .gelo, isDark: true, backdrop: .glass, decoration: .ambient,
-        background: hex(0x101215, 0.52), text: hex(0xF0F3F6), secondary: hex(0xB5BEC7, 0.82),
-        accent: hex(0xF0F3F6), line: hex(0xFFFFFF, 0.10),
-        surface: hex(0xFFFFFF, 0.06), surfaceBorder: hex(0xFFFFFF, 0.07), borderHighlight: hex(0xFFFFFF, 0.22),
-        meterFill: hex(0xF0F3F6), meterTrack: hex(0xFFFFFF, 0.16),
-        normal: hex(0xF0F3F6), warning: hex(0xFFB340), critical: hex(0xFF6961),
-        buttonFill: hex(0xF0F3F6), buttonText: hex(0x101215),
-        surfaceStyle: .filled, radius: 14, buttonRadius: nil, displayWeight: .light, finish: .native
-    )
-
-    static let geloLight = Theme(
-        id: .gelo, isDark: false, backdrop: .glass, decoration: .ambient,
-        background: hex(0xF0F3F6, 0.6), text: hex(0x101215), secondary: hex(0x56606A),
-        accent: hex(0x101215), line: hex(0x000000, 0.08),
-        surface: hex(0xFFFFFF, 0.55), surfaceBorder: hex(0x000000, 0.07), borderHighlight: hex(0xFFFFFF, 0.9),
-        meterFill: hex(0x1C2026), meterTrack: hex(0x000000, 0.09),
-        normal: hex(0x384049), warning: hex(0xB25000), critical: hex(0xD70015),
-        buttonFill: hex(0x101215), buttonText: hex(0xF0F3F6),
-        surfaceStyle: .filled, radius: 14, buttonRadius: nil, displayWeight: .light, finish: .native
-    )
-
     // MARK: Minimalistas
 
+    /// Clear glass in black and white.
     static let liquidoLight = Theme(
         id: .liquido, isDark: false, backdrop: .glass,
         background: hex(0xFAFAFA, 0.28), text: hex(0x0A0A0A), secondary: hex(0x0A0A0A, 0.62),
@@ -250,15 +223,17 @@ extension Theme {
         surfaceStyle: .glass, radius: 18, buttonRadius: nil, displayWeight: .light
     )
 
+    /// Follows the Meridian: graphite glass over a muted desktop, ice white for what
+    /// matters, cool grays for the rest, and color only when something needs attention.
     static let liquidoDark = Theme(
-        id: .liquido, isDark: true, backdrop: .glass,
-        background: hex(0x0E0E0E, 0.3), text: .white, secondary: hex(0xFFFFFF, 0.66),
-        accent: .white, line: hex(0xFFFFFF, 0.12),
-        surface: hex(0xFFFFFF, 0.07), surfaceBorder: hex(0xFFFFFF, 0.16),
-        meterFill: .white, meterTrack: hex(0xFFFFFF, 0.16),
-        normal: .white, warning: .white, critical: hex(0xFF6961),
-        buttonFill: .white, buttonText: hex(0x0A0A0A),
-        surfaceStyle: .glass, radius: 18, buttonRadius: nil, displayWeight: .light
+        id: .liquido, isDark: true, backdrop: .glass, decoration: .ambient,
+        background: hex(0x101215, 0.52), text: hex(0xF0F3F6), secondary: hex(0xB5BEC7, 0.82),
+        accent: hex(0xF0F3F6), line: hex(0xFFFFFF, 0.10),
+        surface: hex(0xFFFFFF, 0.06), surfaceBorder: hex(0xFFFFFF, 0.07), borderHighlight: hex(0xFFFFFF, 0.22),
+        meterFill: hex(0xF0F3F6), meterTrack: hex(0xFFFFFF, 0.16),
+        normal: hex(0xF0F3F6), warning: hex(0xFFB340), critical: hex(0xFF6961),
+        buttonFill: hex(0xF0F3F6), buttonText: hex(0x101215),
+        surfaceStyle: .filled, radius: 14, buttonRadius: nil, displayWeight: .light, finish: .native
     )
 
     static let nevoaLight = Theme(
@@ -483,7 +458,7 @@ private struct AmbientLight: View {
             let size = proxy.size
             ZStack {
                 RadialGradient(
-                    colors: [.white.opacity(isDark ? 0.07 : 0.35), .clear],
+                    colors: [.white.opacity(isDark ? 0.07 : 0.12), .clear],
                     center: .top,
                     startRadius: 0,
                     endRadius: max(size.width * 0.55, 1)

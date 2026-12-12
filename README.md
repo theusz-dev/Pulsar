@@ -25,9 +25,9 @@ A distribuição é assinada localmente, sem notarização da Apple. Se o macOS 
 
 ## Temas
 
-Escolha o tema no botão de ajustes do resumo da barra. Lima, Gelo, Líquido e Névoa têm versão clara e escura, que segue a aparência do macOS ou a que você escolher em **Aparência**. Vácuo, Netrunner e Chuva digital são sempre escuros.
+Escolha o tema no botão de ajustes do resumo da barra. Líquido, Névoa e Lima têm versão clara e escura, que segue a aparência do macOS ou a que você escolher em **Aparência**. Vácuo, Netrunner e Chuva digital são sempre escuros.
 
-O Gelo segue o visual do macOS: vidro grafite ou gelo, cantos contínuos, bordas finas iluminadas por cima e cor só para alertas.
+No Líquido, o modo claro é vidro transparente em preto e branco. O escuro segue o visual do macOS: vidro grafite, cantos contínuos, bordas finas iluminadas por cima e cor só para alertas.
 
 ## Compilar
 
