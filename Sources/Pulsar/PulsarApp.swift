@@ -15,7 +15,7 @@ struct PulsarApp {
 }
 
 @MainActor
-private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private let monitor = MonitorModel()
     private let themes = ThemeStore()
     private let popover = NSPopover()
@@ -25,6 +25,7 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
     private var statusUpdates: AnyCancellable?
     private var themeUpdates: AnyCancellable?
     private var dashboard: NSWindow?
+    private var reactivatesAfterResigning = false
     /// SF Symbol name in the status item, or `pulse` for the Pulsar mark.
     private var currentIcon: String?
 
@@ -161,8 +162,32 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         popover.performClose(nil)
         let window = dashboard ?? makeDashboard()
         dashboard = window
-        NSApp.activate()
+        // While the dashboard is open, Pulsar joins the Dock and Cmd+Tab so its window can't get lost.
+        let joinsDockWhileActive = NSApp.isActive && NSApp.activationPolicy() == .accessory
+        NSApp.setActivationPolicy(.regular)
+        if joinsDockWhileActive {
+            // Opened from Finder or Spotlight, Pulsar is already active and keeps the previous app's menu bar.
+            // Hiding lets that app take over; `applicationDidResignActive` then brings Pulsar back with its own menu.
+            reactivatesAfterResigning = true
+            NSApp.hide(nil)
+        } else {
+            // The popover leaves Pulsar inactive, and a cooperative `activate()` is often refused then.
+            NSApp.activate(ignoringOtherApps: true)
+        }
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        guard reactivatesAfterResigning else { return }
+        reactivatesAfterResigning = false
+        NSApp.activate(ignoringOtherApps: true)
+        dashboard?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Closing the dashboard turns Pulsar back into a menu bar app.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === dashboard else { return }
+        NSApp.setActivationPolicy(.accessory)
     }
 
     private func makeDashboard() -> NSWindow {
@@ -178,6 +203,7 @@ private final class PulsarDelegate: NSObject, NSApplicationDelegate, NSPopoverDe
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
+        window.delegate = self
         window.appearance = themes.nsAppearance
         // The SwiftUI backdrop paints solid themes and lets glass themes show the desktop.
         window.isOpaque = false
