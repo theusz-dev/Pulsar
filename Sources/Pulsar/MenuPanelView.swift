@@ -193,6 +193,14 @@ struct MenuPanelView: View {
             Text(theme.label("Bateria") + " · " + status)
                 .tracking(theme.labelTracking / 2)
             Spacer()
+            if let celsius = system.batteryCelsius {
+                Text(MonitorFormat.temperature(celsius, unit: monitor.temperatureUnit))
+                    .fontWeight(.medium)
+                    .monospacedDigit()
+                    .foregroundStyle(system.batteryIsWarm ? theme.warning : theme.valueColor)
+                    .help(SystemReading.batteryTemperatureHelp(unit: monitor.temperatureUnit))
+                Text("·")
+            }
             Text(MonitorFormat.percent(system.batteryPercentage))
                 .fontWeight(.medium)
                 .monospacedDigit()

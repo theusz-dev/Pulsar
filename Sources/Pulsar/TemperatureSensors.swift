@@ -29,6 +29,16 @@ final class TemperatureSensors {
     }
 }
 
+/// Owned by the sampling queue. Report the warmest of the battery's gas gauge sensors at each sample.
+/// macOS no longer publishes a temperature in AppleSmartBattery, so this reads the HID sensors.
+final class BatteryTemperatureSensor {
+    private let hid = HIDTemperatureReader()
+
+    func read() -> Double? {
+        hid?.readings { $0.hasPrefix("gas gauge battery") }.map(\.celsius).max()
+    }
+}
+
 private final class SMCTemperatureReader {
     private struct Sensor {
         let name: String
@@ -223,28 +233,27 @@ private final class HIDTemperatureReader {
     }
 
     func read() -> TemperatureReading? {
-        guard let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return nil }
-        var cpu: [(celsius: Double, name: String)] = []
-        var die: [(celsius: Double, name: String)] = []
-        for service in services {
-            guard let name = IOHIDServiceClientCopyProperty(service, "Product" as CFString) as? String else { continue }
-            let isCPU = name.hasPrefix("pACC MTR Temp") || name.hasPrefix("eACC MTR Temp")
-            let isDie = name.hasPrefix("PMU tdie")
-            guard isCPU || isDie,
-                  let event = copyEvent(service, HID.temperatureEvent, 0, 0)?.takeRetainedValue() else { continue }
-            let celsius = eventFloat(event, HID.temperatureField)
-            guard celsius > 0, celsius < 150 else { continue }
-            if isCPU {
-                cpu.append((celsius, name))
-            } else {
-                die.append((celsius, name))
-            }
-        }
-        let readings = cpu.isEmpty ? die : cpu
-        guard let hottest = readings.max(by: { $0.celsius < $1.celsius }) else { return nil }
+        let isCPU = { (name: String) in name.hasPrefix("pACC MTR Temp") || name.hasPrefix("eACC MTR Temp") }
+        let all = readings { isCPU($0) || $0.hasPrefix("PMU tdie") }
+        let cpu = all.filter { isCPU($0.name) }
+        let used = cpu.isEmpty ? all : cpu
+        guard let hottest = used.max(by: { $0.celsius < $1.celsius }) else { return nil }
         let scope: TemperatureScope = cpu.isEmpty ? .chip : .cpu
         let label = cpu.isEmpty ? "Chip" : "CPU"
         return TemperatureReading(celsius: hottest.celsius, scope: scope, source: "\(label) · HID \(hottest.name)",
-                                  sensorCount: readings.count, backend: .hid)
+                                  sensorCount: used.count, backend: .hid)
+    }
+
+    /// Plausible readings from the sensors whose product name passes `matches`.
+    func readings(where matches: (String) -> Bool) -> [(celsius: Double, name: String)] {
+        guard let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return [] }
+        return services.compactMap { service in
+            guard let name = IOHIDServiceClientCopyProperty(service, "Product" as CFString) as? String,
+                  matches(name),
+                  let event = copyEvent(service, HID.temperatureEvent, 0, 0)?.takeRetainedValue() else { return nil }
+            let celsius = eventFloat(event, HID.temperatureField)
+            guard celsius > 0, celsius < 150 else { return nil }
+            return (celsius, name)
+        }
     }
 }

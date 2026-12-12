@@ -41,7 +41,7 @@ struct DashboardView: View {
 
                 HStack(alignment: .top, spacing: 12) {
                     CoreCard(reading: monitor.snapshot?.system)
-                    SystemActivityCard(reading: monitor.snapshot?.system)
+                    SystemActivityCard(reading: monitor.snapshot?.system, unit: monitor.temperatureUnit)
                 }
             }
             .frame(maxWidth: 1_080)
@@ -823,6 +823,7 @@ private struct SystemActivityCard: View {
     private var palette: DashboardPalette { DashboardPalette(theme: theme) }
 
     let reading: SystemReading?
+    let unit: TemperatureUnit
 
     var body: some View {
         DashboardCard {
@@ -833,7 +834,14 @@ private struct SystemActivityCard: View {
                     row("Bateria", icon: "battery.75percent") {
                         if let reading, reading.batteryPercentage != nil {
                             let status = reading.batteryIsCharging ? "Carregando" : reading.batteryOnAC ? "Na tomada" : "Na bateria"
-                            Text("\(MonitorFormat.percent(reading.batteryPercentage)) · \(status)")
+                            let summary = Text("\(MonitorFormat.percent(reading.batteryPercentage)) · \(status)")
+                            if let celsius = reading.batteryCelsius {
+                                (summary + Text(" · ") + Text(MonitorFormat.temperature(celsius, unit: unit))
+                                    .foregroundStyle(reading.batteryIsWarm ? palette.color(for: .fair) : palette.ink))
+                                    .help(SystemReading.batteryTemperatureHelp(unit: unit))
+                            } else {
+                                summary
+                            }
                         } else {
                             Text("—")
                         }

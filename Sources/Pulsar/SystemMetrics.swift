@@ -23,6 +23,7 @@ struct SystemReading: Sendable {
     let batteryPercentage: Double?
     let batteryIsCharging: Bool
     let batteryOnAC: Bool
+    let batteryCelsius: Double?
     let processorCount: Int
     let superCoreCount: Int?
     let performanceCoreCount: Int?
@@ -48,6 +49,7 @@ final class SystemMetrics {
         ? "/System/Volumes/Data"
         : "/"
 
+    private lazy var batteryTemperature = BatteryTemperatureSensor()
     private var previousCPU: (time: ContinuousClock.Instant, ticks: [UInt32])?
     private var previousNetwork: NetworkSnapshot?
 
@@ -102,6 +104,8 @@ final class SystemMetrics {
             batteryPercentage: battery.percentage,
             batteryIsCharging: battery.charging,
             batteryOnAC: battery.onAC,
+            // Desktop Macs have no battery, so skip the sensor query there.
+            batteryCelsius: battery.percentage == nil ? nil : batteryTemperature.read(),
             processorCount: process.processorCount,
             superCoreCount: coreCounts.superCores,
             performanceCoreCount: coreCounts.performance,

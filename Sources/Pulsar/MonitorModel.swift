@@ -125,6 +125,17 @@ extension SystemReading {
         guard let diskUsed, let diskTotal, diskTotal > 0 else { return nil }
         return min(1, Double(diskUsed) / Double(diskTotal))
     }
+
+    /// Rule of thumb, not an Apple limit: lithium-ion cells age faster when kept above this.
+    static let warmBatteryCelsius = 40.0
+
+    var batteryIsWarm: Bool { batteryCelsius.map { $0 >= Self.warmBatteryCelsius } ?? false }
+
+    static func batteryTemperatureHelp(unit: TemperatureUnit) -> String {
+        let limit = MonitorFormat.decimal(unit.convert(warmBatteryCelsius), precision: 0)
+        return "Temperatura da bateria: maior leitura entre os sensores internos dela. "
+            + "A partir de \(limit) \(unit.symbol) o valor muda de cor"
+    }
 }
 
 private actor MonitorSampler {

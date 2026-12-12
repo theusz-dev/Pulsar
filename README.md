@@ -19,7 +19,8 @@ A distribuição é assinada localmente, sem notarização da Apple. Se o macOS 
 ## Leituras disponíveis
 
 - Maior temperatura entre os sensores internos de CPU disponíveis, com identificação da fonte e estado térmico do macOS.
-- Uso total da CPU e por núcleo, RAM em uso e pressão de memória, espaço livre no SSD, rede e bateria.
+- Uso total da CPU e por núcleo, RAM em uso e pressão de memória, espaço livre no SSD e rede.
+- Carga e temperatura da bateria. A temperatura muda de cor a partir de 40 °C, quando o calor começa a desgastar a bateria mais rápido.
 - Histórico de temperatura e CPU de até 15 minutos na sessão atual.
 
 ## Temas
